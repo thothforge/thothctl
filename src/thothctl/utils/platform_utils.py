@@ -1,8 +1,11 @@
 """Platform-specific utility functions for cross-platform compatibility."""
 
+import os
 import platform
 import shutil
 import subprocess
+import sys
+import sysconfig
 from pathlib import Path
 from typing import List, Optional
 
@@ -30,9 +33,26 @@ def get_executable_name(tool: str) -> str:
 
 
 def find_executable(tool: str) -> Optional[str]:
-    """Find executable in PATH with platform-specific handling."""
+    """Find an executable on PATH, then next to the running interpreter.
+
+    The second lookup covers tools installed into thothctl's own environment,
+    for example Checkov from ``thothctl[scan]`` under pipx. Such environments
+    are not on PATH.
+    """
     executable_name = get_executable_name(tool)
-    return shutil.which(executable_name)
+    found = shutil.which(executable_name)
+    if found:
+        return found
+
+    candidates = {Path(sys.executable).parent}
+    scripts = sysconfig.get_path("scripts")
+    if scripts:
+        candidates.add(Path(scripts))
+    for directory in candidates:
+        candidate = directory / executable_name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
 
 
 def run_command(cmd: List[str], **kwargs) -> subprocess.CompletedProcess:

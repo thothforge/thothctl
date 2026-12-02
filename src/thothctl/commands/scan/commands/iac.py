@@ -222,6 +222,10 @@ class RestoredIaCScanCommand(ClickCommand):
                 if rd.get("failed_count", 0) + rd.get("error_count", 0) > 0:
                     local_failed = True
                     break
+                # A scanner that could not run is a failed gate, not a pass.
+                if tool_result.get("status") in ("FAIL", "ERROR"):
+                    local_failed = True
+                    break
 
             # Create completion panel
             completion_panel = Panel(
@@ -670,6 +674,13 @@ class RestoredIaCScanCommand(ClickCommand):
         # Display summary information (original behavior)
         summary = results.get("summary", {})
         total_issues = summary.get("total_issues", 0)
+        failed_tools = [
+            name
+            for name, res in results.items()
+            if name != "summary"
+            and isinstance(res, dict)
+            and res.get("status") in ("FAIL", "ERROR")
+        ]
 
         if total_issues > 0:
             summary_panel = Panel(
@@ -681,6 +692,17 @@ class RestoredIaCScanCommand(ClickCommand):
                 border_style="yellow",
             )
             self.console.print(summary_panel)
+        elif failed_tools:
+            # A scanner that did not run found nothing, which is not a pass.
+            self.console.print(
+                Panel(
+                    "[bold red]Scan incomplete[/bold red]\n\n"
+                    f"These tools did not complete: {', '.join(failed_tools)}.\n"
+                    "No result is available for them, so this is not a pass.",
+                    title="[bold red]Security Status[/bold red]",
+                    border_style="red",
+                )
+            )
         else:
             self.console.print(
                 Panel(

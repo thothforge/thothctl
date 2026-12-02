@@ -35,6 +35,8 @@ class CheckovScanner(ScannerPort):
         tftool="tofu",
     ) -> Dict[str, str]:
         try:
+            # Fail early with the install hint instead of a subprocess traceback.
+            self._get_checkov_executable()
             self.logger.debug(f"Starting Checkov scan in directory: {directory}")
             self.ui.show_info(f"Starting Checkov scan in directory: {directory}")
 
@@ -323,7 +325,7 @@ class CheckovScanner(ScannerPort):
         Returns:
             List of command components
         """
-        cmd = ["checkov"]
+        cmd = [find_executable("checkov") or "checkov"]
 
         if options:
             if options.get("compact"):

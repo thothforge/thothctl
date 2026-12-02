@@ -13,6 +13,7 @@ from ...utils.common.create_compliance_html_reports import (
 )
 from ...utils.common.create_html_reports import HTMLReportGenerator
 from ...utils.common.delete_directory import DirectoryManager
+from ...utils.platform_utils import find_executable
 from .report_parser import parse_checkov_dir, parse_tool_result
 
 # from .scanners.tfsec import TFSecScanner
@@ -110,6 +111,24 @@ class ScanService:
                         )
             results = {}
             total_issues = 0
+
+            # A missing Checkov must be an explicit failure. Without this the
+            # absence of reports is parsed as "no findings".
+            if "checkov" in selected_tools and not find_executable("checkov"):
+                message = (
+                    "Checkov executable not found. "
+                    'Install the scanners with: pip install "thothctl[scan]"'
+                )
+                self.logger.error(message)
+                print(f"{Fore.RED}❌ {message}{Fore.RESET}")
+                results["checkov"] = {
+                    "status": "FAIL",
+                    "error": message,
+                    "report_data": {},
+                    "issues_count": 0,
+                    "findings": [],
+                }
+                selected_tools = [t for t in selected_tools if t != "checkov"]
 
             # Detect project type for scanner routing
             project_type = self.detect_project_type(directory)
