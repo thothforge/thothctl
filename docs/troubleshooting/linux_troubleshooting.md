@@ -13,7 +13,7 @@ sudo apt update
 sudo apt install python3 python3-pip
 
 # Install ThothCTL
-pip3 install thothctl
+pip3 install "thothctl[scan]"
 ```
 
 #### CentOS/RHEL/Fedora
@@ -24,7 +24,7 @@ sudo yum install python3 python3-pip
 sudo dnf install python3 python3-pip
 
 # Install ThothCTL
-pip3 install thothctl
+pip3 install "thothctl[scan]"
 ```
 
 ### Permission Issues
@@ -32,7 +32,7 @@ pip3 install thothctl
 #### User Installation
 ```bash
 # Install for current user only
-pip3 install --user thothctl
+pip3 install --user "thothctl[scan]"
 
 # Add to PATH
 echo 'export PATH=$PATH:~/.local/bin' >> ~/.bashrc
@@ -42,7 +42,7 @@ source ~/.bashrc
 #### System-wide Installation
 ```bash
 # Install system-wide (requires sudo)
-sudo pip3 install thothctl
+sudo pip3 install "thothctl[scan]"
 ```
 
 ### Dependencies

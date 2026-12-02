@@ -1,6 +1,6 @@
 # What's in the Box
 
-> Everything you get when you `pip install thothctl` — the tools, integrations, and ecosystem that make up the Thoth Framework developer experience.
+> Everything you get when you `pip install "thothctl[scan]"` — the tools, integrations, and ecosystem that make up the Thoth Framework developer experience.
 
 ## Overview
 
@@ -76,7 +76,7 @@ graph TB
 
 ```bash
 # 1. Install (30 seconds)
-pip install thothctl
+pip install "thothctl[scan]"
 
 # 2. Navigate to your IaC project
 cd my-terraform-project
@@ -99,7 +99,7 @@ That's it. You get:
 The core tool. Install once, use everywhere.
 
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 | Category | Commands |
@@ -281,7 +281,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install thothctl
+      - run: pip install "thothctl[scan]"
       - run: thothctl workflow devsecops --phase pre-deploy --enforcement hard
 ```
 
@@ -289,7 +289,7 @@ jobs:
 
 ```yaml
 steps:
-  - script: pip install thothctl
+  - script: pip install "thothctl[scan]"
   - script: thothctl workflow devsecops --phase pre-deploy --enforcement hard
     displayName: DevSecOps Gate
 ```
@@ -300,7 +300,7 @@ steps:
 
 | Repository | Purpose | Install |
 |------------|---------|---------|
-| [thothctl](https://github.com/thothforge/thothctl) | Platform CLI + Workflow + MCP + Dashboard | `pip install thothctl` |
+| [thothctl](https://github.com/thothforge/thothctl) | Platform CLI + Workflow + MCP + Dashboard | `pip install "thothctl[scan]"` |
 | [org-iac-policies](https://github.com/thothforge/org-iac-policies) | Organization OPA/Rego policies | `export THOTH_ORG_POLICY=<url>` |
 | [thothctl-devsecops-skill](https://github.com/thothforge/thothctl-devsecops-skill) | AI agent DevSecOps skill | Copy to `.kiro/skills/` |
 | [terraform_terragrunt_scaffold](https://github.com/thothforge/terraform_terragrunt_scaffold_project) | Terragrunt project template | `thothctl init project --reuse` |
@@ -314,7 +314,7 @@ steps:
 ### Week 1 — Basics
 
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 thothctl check environment              # Verify tools
 thothctl workflow devsecops --phase develop  # Validate project
 thothctl workflow devsecops --phase secure   # First security scan
@@ -383,7 +383,7 @@ kiro-cli chat --agent thoth
 }}}%%
 graph LR
     subgraph install["<b>Install</b>"]
-        A["pip install thothctl"]
+        A["pip install "thothctl[scan]""]
     end
     subgraph develop["<b>Develop</b>"]
         B["thothctl init project"]

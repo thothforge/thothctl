@@ -916,7 +916,7 @@ jobs:
       - uses: actions/checkout@v3
 
       - name: Setup ThothCTL
-        run: pip install thothctl
+        run: pip install "thothctl[scan]"
 
       - name: Check Environment
         run: thothctl check environment
@@ -1050,7 +1050,7 @@ thothctl workflow devsecops --phase pre-deploy \
           THOTH_ORG_POLICY: ${{ secrets.POLICY_REPO_URL }}
         steps:
           - uses: actions/checkout@v4
-          - run: pip install thothctl
+          - run: pip install "thothctl[scan]"
 
           - name: Generate Plans
             run: |
@@ -1076,7 +1076,7 @@ thothctl workflow devsecops --phase pre-deploy \
 
     steps:
       - checkout: self
-      - script: pip install thothctl
+      - script: pip install "thothctl[scan]"
         displayName: Install ThothCTL
 
       - script: |
@@ -1095,7 +1095,7 @@ thothctl workflow devsecops --phase pre-deploy \
       stage: validate
       image: python:3.12
       script:
-        - pip install thothctl
+        - pip install "thothctl[scan]"
         - terraform init && terraform plan -out=tfplan.binary
         - terraform show -json tfplan.binary > tfplan.json
         - thothctl workflow devsecops --phase pre-deploy --enforcement hard
@@ -1205,7 +1205,7 @@ For full AI integration details, see: [AI-Powered Development Lifecycle](ai_dlc.
 
 ## Next Steps
 
-1. **Install ThothCTL**: `pip install thothctl`
+1. **Install ThothCTL**: `pip install "thothctl[scan]"`
 2. **Initialize your first project**: `thothctl init project`
 3. **Run your first scan**: `thothctl scan iac -t checkov`
 4. **Explore the dashboard**: `thothctl dashboard launch`

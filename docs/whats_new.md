@@ -1,5 +1,31 @@
 # What's New
 
+## v0.34.0 — Safer Agents, Extras for Scanners (December 2026)
+
+### Highlights
+
+!!! warning "Install change"
+    Scanners are now an extra. Plain `pip install thothctl` gives you the CLI without Checkov
+    and terraform-compliance.
+    ```bash
+    pip install "thothctl[scan]"     # CLI plus Checkov and terraform-compliance
+    pip install thothctl             # core only; bring your own scanners
+    ```
+
+- **Python 3.10 or newer** is now required. The package metadata (classifiers and project
+  URLs) is also published correctly.
+- **Kiro provider least privilege.** `-p kiro` trusts only the tools the autonomy level
+  allows (`fs_read`, `grep`, `glob` by default), runs in a sandbox copy of the project with a
+  scrubbed environment, and treats repository text as untrusted. See
+  [Kiro security model](framework/commands/generate/generate_iac.md#kiro-security-model).
+- **MCP HTTP server guards.** Browser requests from other origins are rejected and the Host
+  header is checked on loopback. Opt in to bearer-token auth with `--auth-token`.
+  Authentication stays off by default for local use.
+- **Roadmap.** The [2026 roadmap](framework/roadmap_2026.md) puts Kubernetes and GitOps
+  support first.
+
+---
+
 ## v0.33.0 — SecObserve Product Groups (October 2026)
 
 ### Highlights

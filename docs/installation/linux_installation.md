@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python >= 3.8
+- Python >= 3.10
 - pip (included with Python)
 
 ```bash
@@ -14,6 +14,14 @@ python3 --version
 ```bash
 pip install "thothctl[scan]"
 ```
+
+!!! info "Install options"
+    | Command | Installs |
+    |---------|----------|
+    | `pip install "thothctl[scan]"` | CLI plus Checkov and terraform-compliance (needed for `scan iac -t checkov`) |
+    | `pip install thothctl` | CLI only. Install the scanners you need yourself |
+    | `pip install "thothctl[all]"` | `scan` plus OpenTelemetry telemetry |
+    | `pip install -e ".[dev,scan]"` | Development: adds pytest |
 
 Verify:
 

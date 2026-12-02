@@ -702,7 +702,7 @@ jobs:
       - uses: actions/checkout@v4
       
       - name: Install ThothCTL
-        run: pip install thothctl
+        run: pip install "thothctl[scan]"
 
       # Layer 1: Structure
       - name: Check project structure

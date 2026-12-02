@@ -65,7 +65,7 @@ hide:
 ## 30 Seconds to First Result
 
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 thothctl scan iac -t checkov     # scan existing IaC
 ```
 

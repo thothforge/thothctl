@@ -6,7 +6,7 @@
 
 #### Step 1: Install ThothCTL
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 #### Step 2: Guided Onboarding

@@ -10,13 +10,13 @@
 brew install python
 
 # Install ThothCTL
-pip3 install thothctl
+pip3 install "thothctl[scan]"
 ```
 
 #### Using System Python
 ```bash
 # Install using system Python
-python3 -m pip install --user thothctl
+python3 -m pip install --user "thothctl[scan]"
 
 # Add to PATH
 echo 'export PATH=$PATH:~/Library/Python/3.x/bin' >> ~/.zshrc
@@ -37,12 +37,12 @@ export PATH=$PATH:$(python3 -m site --user-base)/bin
 #### Permission Denied
 ```bash
 # Use user installation
-pip3 install --user thothctl
+pip3 install --user "thothctl[scan]"
 
 # Or use virtual environment
 python3 -m venv thothctl-env
 source thothctl-env/bin/activate
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 ### Dependencies

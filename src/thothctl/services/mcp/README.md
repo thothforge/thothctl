@@ -90,4 +90,9 @@ The MCP server follows the HTTP-based MCP protocol:
 
 ## Security Considerations
 
-The MCP server is designed to run locally and should not be exposed to the public internet. It does not implement authentication or encryption, as it's intended for local use only.
+The MCP server is designed to run locally. It does not use TLS.
+
+- **Binding:** it listens on `localhost` by default. Binding to another address prints a warning when no token is set.
+- **Browsers:** a request with an `Origin` header is rejected (HTTP 403) unless you allow that origin with `--allow-origin`. When bound to a loopback address, the `Host` header must also be `localhost`, `127.0.0.1` or `::1`, which blocks DNS-rebinding attacks. MCP clients that are not browsers send no `Origin` and are not affected.
+- **Authentication:** off by default, because the common case is a local assistant. Set `--auth-token` or `THOTHCTL_MCP_TOKEN` to require `Authorization: Bearer <token>` on every endpoint except `/health`.
+- **Exposure:** if you expose the server beyond your machine, set a token and put it behind TLS (a reverse proxy or gateway). The tools run `thothctl` commands as the user that started the server.

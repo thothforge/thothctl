@@ -6,7 +6,7 @@ ThothCTL fully supports Windows 10 and Windows 11 with native PowerShell integra
 
 ### Required Software
 
-1. **Python 3.8 or higher**
+1. **Python 3.10 or higher**
    ```powershell
    # Check Python version
    python --version

@@ -23,7 +23,7 @@ This guide covers common issues and solutions when using ThothCTL on Windows.
 python -m ensurepip --upgrade
 
 # Or use py launcher
-py -m pip install thothctl
+py -m pip install "thothctl[scan]"
 ```
 
 ### Permission Denied During Installation
@@ -33,11 +33,11 @@ py -m pip install thothctl
 **Solutions**:
 ```powershell
 # Install for current user only
-pip install --user thothctl
+pip install --user "thothctl[scan]"
 
 # Or run PowerShell as Administrator
 # Right-click PowerShell -> "Run as Administrator"
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 ## Configuration Issues
@@ -168,7 +168,7 @@ thothctl scan iac --directory "C:\projects\terraform"
 ```powershell
 # Reinstall ThothCTL
 pip uninstall thothctl
-pip install thothctl
+pip install "thothctl[scan]"
 
 # Check Python path
 python -c "import sys; print(sys.path)"
@@ -382,7 +382,7 @@ pip cache purge
 Remove-Item -Recurse -Force "$env:LOCALAPPDATA\thothctl"
 
 # Reinstall
-pip install thothctl
+pip install "thothctl[scan]"
 
 # Verify installation
 python test_windows_compatibility.py
@@ -400,7 +400,7 @@ python -m venv thothctl-env
 .\thothctl-env\Scripts\Activate.ps1
 
 # Install ThothCTL
-pip install thothctl
+pip install "thothctl[scan]"
 
 # Use ThothCTL
 thothctl --version

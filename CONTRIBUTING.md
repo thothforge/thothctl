@@ -24,14 +24,16 @@ Thank you for your interest in contributing to ThothCTL! This guide will help yo
 ```bash
 git clone https://github.com/thothforge/thothctl.git
 cd thothctl
-pip install -e .
+pip install -e ".[dev,scan]"
 ```
 
-With telemetry support:
+`dev` adds pytest, `scan` adds Checkov and terraform-compliance. With telemetry support:
 
 ```bash
-pip install -e .[telemetry]
+pip install -e ".[dev,scan,telemetry]"
 ```
+
+Run the tests with `pytest tests/`.
 
 ### Setup Pre-commit Hooks
 
@@ -94,7 +96,7 @@ src/thothctl/
 | Line length | 88 |
 | Indent | 4 spaces |
 | Quotes | Double |
-| Target version | Python 3.8 |
+| Target version | Python 3.10 |
 | Import sorting | Ruff isort (`I`) |
 | Lint rules | `E4`, `E7`, `E9`, `F`, `I` |
 

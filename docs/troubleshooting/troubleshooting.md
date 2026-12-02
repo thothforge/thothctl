@@ -9,8 +9,8 @@
 # Check Python version
 python --version
 
-# ThothCTL requires Python 3.8+
-pip install --upgrade thothctl
+# ThothCTL requires Python 3.10+
+pip install --upgrade "thothctl[scan]"
 ```
 
 #### Package Dependencies
@@ -19,7 +19,7 @@ pip install --upgrade thothctl
 pip install thothctl[all]
 
 # Force reinstall if issues persist
-pip install --force-reinstall thothctl
+pip install --force-reinstall "thothctl[scan]"
 ```
 
 ### Command Execution Issues
@@ -40,7 +40,7 @@ pip show thothctl
 
 # Reinstall if needed
 pip uninstall thothctl
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 ### Configuration Issues

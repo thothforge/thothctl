@@ -1,6 +1,6 @@
 # ThothCTL Roadmap 2026
 
-**Last updated:** 2026-12-02 · **Baseline:** v0.30.4 plus unreleased work listed under [Done, not yet released](#done-not-yet-released)
+**Last updated:** 2026-12-02 · **Baseline:** v0.34.0. Items marked *Unreleased* are in the working tree only.
 
 This is the active planning document. It replaces the deprecated [FdI roadmap](roadmap_fdi.md).
 
@@ -69,13 +69,13 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 | Workflow engine (7 phases, YAML DAG) | Done | |
 | Cost, blast radius, drift | Partial | AWS only. CloudFormation has its own services. Kubernetes none. |
 | Agent autonomy model | Done | Four levels. Safe default is level 1. |
-| MCP server (stdio and HTTP) | Done | Browser-origin and Host checks, optional bearer token (unreleased). |
-| Backstage login for templates | Unreleased | Untracked in the working tree. Needs tests before merge. |
+| MCP server (stdio and HTTP) | Done | Browser-origin and Host checks, optional bearer token (v0.34.0). |
+| Backstage login for templates | Unreleased | In progress locally, not committed. Needs tests before merge. |
+| SecObserve gate and product groups (v0.32 to v0.33) | Done | `--gate-source`, `--product-group`. |
+| Dynamic install of AI agent skills (`init env`) | Done | Installs skills from upstream repositories. R4.4 should cover verifying what it fetches. |
 | Org policy repo | Partial | HCL and CloudFormation. No Kubernetes policies. Not applicable to plan JSON (see R0.7). |
 
-### Done, not yet released
-
-These changes exist in the working tree and are not in a tagged release.
+### Delivered in v0.34.0
 
 - MCP HTTP guards: Origin allowlist, Host check, optional bearer token (`services/mcp/security.py`).
 - Kiro provider least privilege: `--trust-tools` allowlist by autonomy level, scrubbed environment, sandbox copy, untrusted-content marker.
@@ -178,8 +178,8 @@ A JSON document in [in-toto Statement](https://in-toto.io/) shape, so it can be 
 | ID | Item | Status | Size |
 |----|------|:------:|:----:|
 | R3.1 | Autonomy levels (old 2.5.1) | Done | |
-| R3.2 | Kiro provider least privilege: tool allowlist by level, scrubbed environment, sandbox copy, untrusted-content marker | Unreleased | |
-| R3.3 | MCP HTTP guards (Origin, Host, optional bearer token) | Unreleased | |
+| R3.2 | Kiro provider least privilege: tool allowlist by level, scrubbed environment, sandbox copy, untrusted-content marker | Done (v0.34.0) | |
+| R3.3 | MCP HTTP guards (Origin, Host, optional bearer token) | Done (v0.34.0) | |
 | R3.4 | **Audit log of agent actions**: append-only JSONL with tool, arguments hash, level, outcome and the evidence ID. Optional S3 object-lock sink. | Not started | M |
 | R3.5 | **Signed decision records** for `ai-review decide`: input digest, model and prompt version, decision, thresholds, signature (Sigstore or KMS). | Not started | M |
 | R3.6 | **Agent identity**: a distinct identity per agent run (workload identity or a scoped token) recorded in R3.4 records. Needed before level 3 or 4 in shared environments. | Not started | M |
