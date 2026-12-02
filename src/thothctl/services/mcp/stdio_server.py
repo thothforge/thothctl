@@ -39,20 +39,62 @@ async def thothctl_check_environment() -> str:
     return _run_cmd(["thothctl", "check", "environment"])
 
 
+CHECK_IAC_TYPES = (
+    "tfplan",
+    "deps",
+    "blast-radius",
+    "cost-analysis",
+    "drift",
+    "stack-optimizer",
+    "rules",
+)
+ENFORCEMENT_MODES = ("soft", "hard")
+TF_TOOLS = ("terraform", "tofu")
+
+
+def _choice(value: Optional[str], allowed: tuple, name: str) -> Optional[str]:
+    """Return ``value`` when allowed. Raise ValueError with the options otherwise."""
+    if value is not None and value not in allowed:
+        raise ValueError(f"{name} must be one of {', '.join(allowed)} (got {value!r})")
+    return value
+
+
 @server.tool(
     name="thothctl_check_iac",
-    description="Check Infrastructure as Code artifacts like tfplan",
+    description=(
+        "Analyze IaC artifacts. check_type: tfplan (default), deps, blast-radius, "
+        "cost-analysis, drift, stack-optimizer, rules. blast-radius and cost-analysis "
+        "need a plan (plan_file or a tfplan directory) or CDK/CloudFormation templates."
+    ),
 )
-async def thothctl_check_iac() -> str:
-    return _run_cmd(["thothctl", "check", "iac"])
+async def thothctl_check_iac(
+    check_type: str = "tfplan",
+    recursive: bool = False,
+    plan_file: Optional[str] = None,
+    tftool: Optional[str] = None,
+) -> str:
+    _choice(check_type, CHECK_IAC_TYPES, "check_type")
+    _choice(tftool, TF_TOOLS, "tftool")
+    cmd = ["thothctl", "check", "iac", "-type", check_type]
+    if recursive:
+        cmd.append("--recursive")
+    if plan_file:
+        cmd.extend(["--plan-file", plan_file])
+    if tftool:
+        cmd.extend(["--tftool", tftool])
+    return _run_cmd(cmd, timeout=180)
 
 
 @server.tool(
     name="thothctl_check_project",
-    description="Check project structure and configuration",
+    description="Check project structure and configuration against the organization rules",
 )
-async def thothctl_check_project() -> str:
-    return _run_cmd(["thothctl", "check", "project"])
+async def thothctl_check_project(enforcement: Optional[str] = None) -> str:
+    _choice(enforcement, ENFORCEMENT_MODES, "enforcement")
+    cmd = ["thothctl", "check", "project", "iac"]
+    if enforcement:
+        cmd.extend(["--enforcement", enforcement])
+    return _run_cmd(cmd)
 
 
 # --- Document commands ---
@@ -274,17 +316,24 @@ async def thothctl_remove_space(space_name: str) -> str:
 
 @server.tool(
     name="thothctl_scan_iac",
-    description="Run multi-tool security scanning on IaC (Checkov, Trivy, KICS, OPA)",
+    description=(
+        "Run multi-tool security scanning on IaC (Checkov, Trivy, KICS, OPA, "
+        "terraform-compliance). policy_dir selects OPA policies (path or Git URL)."
+    ),
 )
 async def thothctl_scan_iac(
     tools: Optional[list] = None,
     enforcement: Optional[str] = None,
+    policy_dir: Optional[str] = None,
 ) -> str:
+    _choice(enforcement, ENFORCEMENT_MODES, "enforcement")
     cmd = ["thothctl", "scan", "iac"]
     for tool in tools or ["checkov"]:
         cmd.extend(["--tools", tool])
     if enforcement:
         cmd.extend(["--enforcement", enforcement])
+    if policy_dir:
+        cmd.extend(["--policy-dir", policy_dir])
     return _run_cmd(cmd, timeout=300)
 
 

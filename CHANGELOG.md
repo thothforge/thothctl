@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `aiohttp` is now a declared dependency. `inventory iac` imports it, and it was previously
   installed only as a dependency of Checkov, so a core install without the `scan` extra
   would have failed.
+- **MCP stdio tools.** `thothctl_check_project` ran `thothctl check project`, which is only a
+  command group and printed help. It now runs `check project iac` and accepts `enforcement`.
+  `thothctl_check_iac` now accepts `check_type` (so blast radius, cost and drift are reachable),
+  `recursive`, `plan_file` and `tftool`. `thothctl_scan_iac` accepts `policy_dir`. Values outside
+  the allowed sets are rejected before any command runs.
 - `pytest-asyncio` is part of the `dev` extra (an existing async test needs it).
 
 ### Security

@@ -173,10 +173,10 @@ The MCP server exposes the following ThothCTL commands as tools:
 ### Security & Compliance
 | Tool | Description |
 |------|-------------|
-| `thothctl_scan_iac` | Scan IaC for security issues (Checkov, Trivy, KICS, OPA) |
+| `thothctl_scan_iac` | Scan IaC for security issues (Checkov, Trivy, KICS, OPA). Parameters: `tools`, `enforcement`, `policy_dir` |
 | `thothctl_check_environment` | Check development environment tools |
-| `thothctl_check_iac` | Check IaC artifacts (plans, structure) |
-| `thothctl_check_project` | Validate project structure |
+| `thothctl_check_iac` | Check IaC artifacts. Parameters: `check_type` (tfplan, deps, blast-radius, cost-analysis, drift, stack-optimizer, rules), `recursive`, `plan_file`, `tftool` |
+| `thothctl_check_project` | Validate project structure. Parameter: `enforcement` |
 
 ### Cost & Drift Analysis
 | Tool | Description |
