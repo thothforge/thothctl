@@ -41,6 +41,8 @@ thothctl scan iac [OPTIONS]
 thothctl scan iac -t checkov
 ```
 
+Checkov and Terraform-compliance come with the `scan` extra: `pip install "thothctl[scan]"`. With pipx use `pipx install "thothctl[scan]"`. ThothCTL looks for them on `PATH` and then in its own environment, so a pipx install works without extra setup. If Checkov is missing, the scan reports `Scan incomplete`, names the missing tool and, with `--enforcement hard`, exits with code 1. A tool that did not run is never reported as a pass.
+
 ### Trivy
 
 [Trivy](https://trivy.dev/) is a comprehensive security scanner that can find vulnerabilities in container images, file systems, and git repositories, as well as misconfigurations in IaC files.
@@ -379,6 +381,7 @@ The `--enforcement` flag controls whether policy violations cause the scan comma
 | `soft` | no | 0 |
 | `hard` | yes (any tool) | 1 |
 | `hard` | no | 0 |
+| `hard` | a selected tool could not run (for example Checkov is not installed) | 1 |
 
 ```bash
 # Soft mode (default) — report only

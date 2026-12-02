@@ -19,6 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `classifiers` and `[project.urls]` sat under `[tool.hatch.metadata]` and were ignored
   by the build. They are now part of `[project]`.
 
+### Fixed
+
+- **A scanner that could not run was reported as a pass.** With Checkov missing, `scan iac`
+  printed "All security checks passed" with zero checks and exited 0. It now reports
+  `Scan incomplete`, names the failed tool, and fails the gate under `--enforcement hard`.
+  The error names the install command (`pip install "thothctl[scan]"`).
+- **`thothctl[scan]` under pipx.** Checkov installed in thothctl's own environment was not
+  found because that environment is not on `PATH`. Executables are now also looked up next
+  to the running interpreter.
+- `aiohttp` is now a declared dependency. `inventory iac` imports it, and it was previously
+  installed only as a dependency of Checkov, so a core install without the `scan` extra
+  would have failed.
+- `pytest-asyncio` is part of the `dev` extra (an existing async test needs it).
+
 ### Security
 
 - **Kiro provider runs with least privilege.** `--trust-all-tools` is replaced by

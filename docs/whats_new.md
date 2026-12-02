@@ -12,6 +12,9 @@
     pip install thothctl             # core only; bring your own scanners
     ```
 
+- **A scanner that cannot run is no longer a pass.** If Checkov is missing, `scan iac`
+  shows `Scan incomplete` and fails under `--enforcement hard`. Checkov installed with
+  `pipx install "thothctl[scan]"` is now found.
 - **Python 3.10 or newer** is now required. The package metadata (classifiers and project
   URLs) is also published correctly.
 - **Kiro provider least privilege.** `-p kiro` trusts only the tools the autonomy level
