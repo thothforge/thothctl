@@ -3,13 +3,13 @@
 !!! warning "Deprecated — Superseded by 2026 Roadmap"
     This document reflects the **original FdI roadmap** (v0.16–v0.22 phases) and is no longer the active planning document.
     
-    **The current roadmap is**: `thothctl_roadmap_2026.md` (in the ThothForge root, outside this docs site) — integrates PlatformCon 2026 insights, competitive analysis, and updated implementation status.
+    **The current roadmap is**: [Roadmap 2026](roadmap_2026.md). It prioritizes Kubernetes and GitOps support, framework-neutral change integrity, agent governance, supply chain and compliance.
     
     Key differences:
     
-    - Phase numbering has changed (this doc's Phase 1–4 ≠ the 2026 roadmap's Phase 1–6)
-    - The 2026 roadmap reflects what is actually implemented (Intent-to-IaC, Workflow Engine partially done)
-    - New priorities added: Agent Governance, MCP Gateway, Compliance Scoring, Context Lake
+    - Phases are renumbered as `R0`–`R6`. This page's Phase 1–4 do not map one to one.
+    - Status is based on what the code ships (Intent-to-IaC, workflow engine, autonomy levels).
+    - New priorities: Kubernetes and GitOps, framework-neutral change integrity, agent governance, supply chain and compliance, platform metrics, continuous drift.
     
     This file is preserved for historical context only. Do not use it for planning.
 

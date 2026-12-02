@@ -799,5 +799,5 @@ The intent-to-IaC generation engine (roadmap) will read these same policy files 
 - [Drift Detection & Policy](commands/check/drift-detection.md)
 - [AI Decision Configuration](commands/ai-review/README.md)
 - [GitHub Templates](../../template_engine/github_templates.md)
-- [FdI Roadmap](roadmap_fdi.md)
+- [Roadmap 2026](roadmap_2026.md)
 - 🔗 [Organization Policy Repository Template](https://github.com/thothforge/org-iac-policies) — Reference implementation

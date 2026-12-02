@@ -109,7 +109,8 @@ nav:
   - Reference:
     - MCP Integration: mcp.md
     - Telemetry: telemetry.md
-    - Roadmap: framework/roadmap_fdi.md
+    - Roadmap 2026: framework/roadmap_2026.md
+    - Roadmap (deprecated FdI): framework/roadmap_fdi.md
 
 # Theme Configuration
 theme:
