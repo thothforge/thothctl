@@ -3,7 +3,7 @@
 import atexit
 import logging
 import os
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Sequence
 
 import uvicorn
 from starlette.applications import Starlette
@@ -14,6 +14,7 @@ from starlette.routing import Route
 
 from ...core.cli_ui import CliUI
 from ...version import __version__
+from .security import MCPSecurityMiddleware, is_loopback, resolve_token
 
 # Initialize CLI UI
 ui = CliUI()
@@ -25,9 +26,17 @@ logger = logging.getLogger("thothctl-mcp-http")
 class SimpleHTTPMCPServer:
     """Simplified HTTP MCP server for ThothCTL."""
 
-    def __init__(self, host: str = "localhost", port: int = 8080):
+    def __init__(
+        self,
+        host: str = "localhost",
+        port: int = 8080,
+        auth_token: Optional[str] = None,
+        allowed_origins: Optional[Sequence[str]] = None,
+    ):
         self.host = host
         self.port = port
+        self.auth_token = resolve_token(auth_token)  # None = auth disabled
+        self.allowed_origins = list(allowed_origins or [])
         self.tools = self._get_available_tools()
 
     def _get_available_tools(self) -> list:
@@ -708,14 +717,24 @@ class SimpleHTTPMCPServer:
             Route("/mcp/v1/execute", self.execute_tool, methods=["POST"]),
         ]
 
+        # Outermost guard first: Host/Origin/token checks run before CORS and routing.
         middleware = [
             Middleware(
-                CORSMiddleware,
-                allow_origins=["*"],
-                allow_methods=["*"],
-                allow_headers=["*"],
+                MCPSecurityMiddleware,
+                bind_host=self.host,
+                token=self.auth_token,
+                allowed_origins=self.allowed_origins,
             )
         ]
+        if self.allowed_origins:
+            middleware.append(
+                Middleware(
+                    CORSMiddleware,
+                    allow_origins=self.allowed_origins,
+                    allow_methods=["GET", "POST"],
+                    allow_headers=["Authorization", "Content-Type"],
+                )
+            )
 
         return Starlette(routes=routes, middleware=middleware)
 
@@ -743,6 +762,14 @@ class SimpleHTTPMCPServer:
             # Create and run the app
             app = self.create_app()
 
+            if self.auth_token:
+                ui.print_info("Bearer token authentication: enabled")
+            elif not is_loopback(self.host):
+                ui.print_warning(
+                    f"Listening on {self.host} without authentication. Set "
+                    "--auth-token or THOTHCTL_MCP_TOKEN before exposing this server."
+                )
+
             ui.print_success(f"MCP server ready at http://{self.host}:{self.port}")
             ui.print_info(
                 f"Health check endpoint: http://{self.host}:{self.port}/health"
@@ -758,7 +785,12 @@ class SimpleHTTPMCPServer:
             raise
 
 
-def run_simple_http_server(host: str = "localhost", port: int = 8080):
+def run_simple_http_server(
+    host: str = "localhost",
+    port: int = 8080,
+    auth_token: Optional[str] = None,
+    allowed_origins: Optional[Sequence[str]] = None,
+):
     """Run the simplified HTTP MCP server."""
-    server = SimpleHTTPMCPServer(host, port)
+    server = SimpleHTTPMCPServer(host, port, auth_token, allowed_origins)
     server.run()

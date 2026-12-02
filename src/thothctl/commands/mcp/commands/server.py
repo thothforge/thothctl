@@ -14,7 +14,7 @@ class MCPServerCommand(ClickCommand):
         super().__init__()
         self.ui = CliUI()
 
-    def _execute(self, port, host, stdio):
+    def _execute(self, port, host, stdio, auth_token=None, allow_origin=()):
         """Execute the MCP server command."""
         if stdio:
             import asyncio
@@ -37,7 +37,12 @@ class MCPServerCommand(ClickCommand):
                 self.ui.print_info(
                     f"To stop the server, use: thothctl mcp stop --port {port}"
                 )
-                run_server(host=host, port=port)
+                run_server(
+                    host=host,
+                    port=port,
+                    auth_token=auth_token,
+                    allowed_origins=list(allow_origin),
+                )
 
 
 # Create the Click command
@@ -55,6 +60,18 @@ cli = MCPServerCommand.as_click_command(name="server")(
         type=str,
         default="localhost",
         help="Host to bind the MCP server to",
+    ),
+    click.option(
+        "--auth-token",
+        type=str,
+        default=None,
+        envvar="THOTHCTL_MCP_TOKEN",
+        help="Require 'Authorization: Bearer <token>' (HTTP mode). Off by default.",
+    ),
+    click.option(
+        "--allow-origin",
+        multiple=True,
+        help="Browser Origin allowed to call the server (repeatable). Default: none.",
     ),
     click.option(
         "--stdio",
