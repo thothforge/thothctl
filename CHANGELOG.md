@@ -5,6 +5,42 @@ All notable changes to ThothCTL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-02
+
+### Changed
+
+- **Breaking: `pip install thothctl` no longer installs the scanners.** `checkov` and
+  `terraform-compliance` moved to the `scan` extra. Install with
+  `pip install "thothctl[scan]"`. `pytest` and `pytest-cov` moved to the `dev` extra.
+  The new `all` extra is `scan` plus `telemetry`. The Docker image installs
+  `thothctl[scan]`. Missing-scanner errors now name the extra.
+- `requires-python` is now `>=3.10`, matching the classifiers and `mcp>=2.0.0`.
+  The `argparse` PyPI package was dropped (it is in the standard library).
+- `classifiers` and `[project.urls]` sat under `[tool.hatch.metadata]` and were ignored
+  by the build. They are now part of `[project]`.
+
+### Security
+
+- **Kiro provider runs with least privilege.** `--trust-all-tools` is replaced by
+  `--trust-tools` derived from the autonomy level (read-only by default). Kiro runs in a
+  sandbox copy of the project without `.git`, state files, `*.tfvars`, keys, `.env`,
+  symlinks or `.kiro/settings` and `.kiro/hooks`, with a scrubbed environment. Repository
+  text is marked as untrusted in the prompt. Shell and web tools need operator
+  environment variables (`THOTHCTL_KIRO_ALLOW_SHELL`, `THOTHCTL_KIRO_ALLOW_WEB`) and
+  cannot be enabled from a repository's `.thothcf.toml`.
+  `THOTHCTL_KIRO_UNSAFE_TRUST_ALL=1` restores the old behavior.
+- **HTTP MCP server rejects browser-origin and DNS-rebinding requests.** The wildcard CORS
+  policy is removed. Requests with a non-allow-listed `Origin` get 403, and `Host` must be
+  a loopback name when bound to loopback. New `--allow-origin` option. Optional bearer
+  token with `--auth-token` or `THOTHCTL_MCP_TOKEN`; authentication stays off by default.
+
+### Documentation
+
+- Added the [2026 roadmap](docs/framework/roadmap_2026.md), which prioritizes Kubernetes
+  and GitOps support and replaces the deprecated FdI roadmap.
+- Install instructions now use `thothctl[scan]` where scanning is part of the flow.
+  Added a Kiro security model section to the `generate iac` docs.
+
 ## [0.33.1] - 2026-10-30
 
 ### Fixed
