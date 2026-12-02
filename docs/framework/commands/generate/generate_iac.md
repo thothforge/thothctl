@@ -366,6 +366,24 @@ steering:
 
 **Recursion protection:** When thothctl runs as an MCP tool inside Kiro, the `--provider kiro` option is automatically blocked to prevent infinite loops.
 
+#### Kiro security model
+
+Kiro reads repository content, and that content can carry prompt-injection text. ThothCTL limits what such text can do:
+
+| Control | Behavior |
+|---------|----------|
+| Tool allowlist | Runs `kiro-cli` with `--trust-tools=<list>` instead of `--trust-all-tools`. Level 1 (default) trusts `fs_read`, `grep`, `glob`. Level 2 adds `fs_write`. |
+| Shell | `execute_bash` needs level 4, an explicit `execute-shell` entry in `allowed_tools` (`*` does not count) and `THOTHCTL_KIRO_ALLOW_SHELL=1`. |
+| Web | `web_search` and `web_fetch` stay off unless `THOTHCTL_KIRO_ALLOW_WEB=1`. They are the way data could leave. |
+| Environment | Only an allow-list of variables reaches Kiro (`PATH`, `HOME`, `LC_*`, `KIRO_*`, proxy and CA settings). `AWS_*`, CI tokens and similar are dropped. |
+| Sandbox copy | Kiro runs in a temporary copy of the project without `.git`, `.terraform`, state files, `*.tfvars`, keys, `.env`, symlinks and files over 1 MB. Only the selected agent is copied from `.kiro/agents`, and `.kiro/settings` and `.kiro/hooks` are left out. |
+| Prompt | Repository text is wrapped in a random marker with an instruction not to follow it. This lowers risk and does not remove it. |
+
+The shell, web and sandbox settings come only from environment variables. A repository's `.thothcf.toml` cannot turn them on. Other variables: `THOTHCTL_KIRO_SANDBOX=none`, `THOTHCTL_KIRO_ENV_PASSTHROUGH=A,B`, `THOTHCTL_KIRO_EXTRA_TOOLS=@server/tool`, `THOTHCTL_KIRO_UNSAFE_TRUST_ALL=1`.
+
+!!! warning "Limit"
+    Kiro still runs as your user, so `fs_read` can read files under `$HOME` such as `~/.aws`. For repositories you do not trust, run thothctl in a container or VM that has no credentials.
+
 ### Recommended Models
 
 | Provider | Model | Quality | Speed |

@@ -19,6 +19,20 @@ from thothctl.services.ai_review.providers.kiro_provider import (
 # --- Fixtures ---
 
 
+@pytest.fixture(autouse=True)
+def _isolated_cwd(tmp_path, monkeypatch):
+    """Run from an empty directory so the provider never copies the repo."""
+    monkeypatch.chdir(tmp_path)
+    for var in (
+        "THOTHCTL_KIRO_ALLOW_WEB",
+        "THOTHCTL_KIRO_ALLOW_SHELL",
+        "THOTHCTL_KIRO_SANDBOX",
+        "THOTHCTL_KIRO_EXTRA_TOOLS",
+        "THOTHCTL_KIRO_UNSAFE_TRUST_ALL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture
 def config():
     """Default provider config for tests."""
@@ -241,7 +255,8 @@ class TestExecutionDetails:
         assert cmd[0] == "/usr/bin/kiro-cli"
         assert "chat" in cmd
         assert "--no-interactive" in cmd
-        assert "--trust-all-tools" in cmd
+        assert "--trust-all-tools" not in cmd
+        assert "--trust-tools=fs_read,grep,glob" in cmd
         # Default agent should NOT include --agent flag
         assert "--agent" not in cmd
 
@@ -282,8 +297,8 @@ class TestExecutionDetails:
         call_kwargs = mock_run.call_args[1]
         assert call_kwargs["timeout"] == DEFAULT_TIMEOUT
 
-    def test_cwd_is_current_directory(self, provider):
-        """Test that subprocess runs in current working directory."""
+    def test_cwd_is_sandbox_copy_of_current_directory(self, provider):
+        """The agent runs in a temp copy, not in the real project directory."""
         mock_result = subprocess.CompletedProcess(
             args=[], returncode=0, stdout='{"ok": true}', stderr=""
         )
@@ -291,7 +306,18 @@ class TestExecutionDetails:
             provider.analyze("system", "user")
 
         call_kwargs = mock_run.call_args[1]
-        assert call_kwargs["cwd"] == os.getcwd()
+        assert call_kwargs["cwd"] != os.getcwd()
+        assert os.path.basename(call_kwargs["cwd"]).startswith("thothctl-kiro-")
+        provider.close()
+
+    def test_cwd_is_current_directory_when_sandbox_disabled(self, provider, monkeypatch):
+        monkeypatch.setenv("THOTHCTL_KIRO_SANDBOX", "none")
+        mock_result = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout='{"ok": true}', stderr=""
+        )
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
+            provider.analyze("system", "user")
+        assert mock_run.call_args[1]["cwd"] == os.getcwd()
 
 
 # --- JSON Extraction Edge Cases ---
