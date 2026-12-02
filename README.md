@@ -15,7 +15,8 @@ ThothCTL accelerates the adoption of Internal Developer Platforms by combining n
 ## Quick Start
 
 ```bash
-pip install --upgrade thothctl
+pip install --upgrade "thothctl[scan]"   # includes Checkov and terraform-compliance
+# pip install --upgrade thothctl         # core only (bring your own scanners)
 
 # Generate governed IaC from natural language (dry-run by default)
 thothctl generate iac -i "VPC with 3 private subnets, NAT gateway, and flow logs"
@@ -206,7 +207,7 @@ thothctl mcp
 ## Installation
 
 ```bash
-pip install --upgrade thothctl
+pip install --upgrade "thothctl[scan]"
 ```
 
 **Requirements**: Python 3.10+ | Linux, macOS, or Windows (WSL)

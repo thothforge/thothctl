@@ -28,7 +28,8 @@ class TerraformComplianceScanner(ScannerPort):
         tc = find_executable("terraform-compliance")
         if not tc:
             raise FileNotFoundError(
-                "terraform-compliance not found. Install: pip install terraform-compliance"
+                "terraform-compliance not found. "
+                'Install the scanners with: pip install "thothctl[scan]"'
             )
 
         options = options or {}

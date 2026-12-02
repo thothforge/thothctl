@@ -12,7 +12,7 @@ python3 --version
 ## Install ThothCTL
 
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 Verify:

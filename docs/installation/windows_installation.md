@@ -59,7 +59,7 @@ Install these tools based on your use case:
 
 ```powershell
 # Install ThothCTL
-pip install thothctl
+pip install "thothctl[scan]"
 
 # Verify installation
 thothctl --version
@@ -206,7 +206,7 @@ thothctl inventory iac --check-versions --report-type html
 $env:Path += ";$env:LOCALAPPDATA\Programs\Python\Python3XX\Scripts"
 
 # Or reinstall with --user flag
-pip install --user thothctl
+pip install --user "thothctl[scan]"
 ```
 
 ### Issue: External Tool Not Found
@@ -244,7 +244,7 @@ New-Item -ItemType Directory -Force -Path "$env:LOCALAPPDATA\thothctl"
 ```powershell
 # Reinstall with all dependencies
 pip uninstall thothctl
-pip install thothctl
+pip install "thothctl[scan]"
 
 # Or install from source
 pip install -e .

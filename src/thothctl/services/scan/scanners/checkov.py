@@ -21,7 +21,10 @@ class CheckovScanner(ScannerPort):
         """Get the Checkov executable with platform-specific handling."""
         checkov_path = find_executable("checkov")
         if not checkov_path:
-            raise FileNotFoundError("Checkov executable not found in PATH")
+            raise FileNotFoundError(
+                "Checkov executable not found in PATH. "
+                'Install the scanners with: pip install "thothctl[scan]"'
+            )
         return checkov_path
 
     def scan(

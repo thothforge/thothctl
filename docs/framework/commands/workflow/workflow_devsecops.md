@@ -261,7 +261,7 @@ jobs:
       THOTH_ORG_POLICY: https://github.com/myorg/iac-policies.git@main
     steps:
       - uses: actions/checkout@v4
-      - run: pip install thothctl
+      - run: pip install "thothctl[scan]"
 
       - name: Pre-deploy validation
         run: thothctl workflow devsecops --phase pre-deploy --enforcement hard
@@ -277,7 +277,7 @@ pool:
   vmImage: ubuntu-latest
 
 steps:
-  - script: pip install thothctl
+  - script: pip install "thothctl[scan]"
     displayName: Install ThothCTL
 
   - script: |

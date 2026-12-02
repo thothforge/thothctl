@@ -687,7 +687,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install ThothCTL
-        run: pip install thothctl
+        run: pip install "thothctl[scan]"
 
       - name: Install scanning tools
         run: |
@@ -714,7 +714,7 @@ jobs:
 
 ```yaml
 - script: |
-    pip install thothctl
+    pip install "thothctl[scan]"
     thothctl scan iac -t checkov -t opa --enforcement hard --post-to-pr
   displayName: 'Security Scan'
   env:

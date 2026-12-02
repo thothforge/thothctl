@@ -3,7 +3,7 @@
 ## Installation
 
 ```bash
-pip install thothctl
+pip install "thothctl[scan]"
 ```
 
 Verify:

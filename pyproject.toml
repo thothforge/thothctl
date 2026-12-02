@@ -11,7 +11,6 @@ dependencies = [
     "pyyaml<7.0.0,>=6.0.0",
     "pyfiglet>=1.0.2",
     "json2html>=1.3.0",
-    "argparse>=1.4.0",
     "zipp>=3.19.2",
     "junit2html>=30.1.3",
     "junitparser>=2.0.0",  # Added for XML report parsing
@@ -21,16 +20,12 @@ dependencies = [
     "GitPython>=3.1.0",
     "azure-devops==7.1.0b4", # pending to upgrade
     "boto3>=1.34.0",
-    "terraform-compliance>=1.3.48",
-    "checkov==3.2.451",
     "pre-commit>=3.7.1",
     "bc-python-hcl2>=0.4.2",
     "argcomplete>=3.4.0",
     "toml>=0.10.2",
     "inquirer>=3.3.0",
     "rich>=13.7.1",
-    "pytest>=8.2.2",
-    "pytest-cov>=5.0.0",
     "psutil",
     "requests",
     "cryptography>=41.0.0",
@@ -48,22 +43,9 @@ authors = [
 description = "A CLI for Developer Control Plane. Accelerate your cloud IaC deployments."
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.8"
-
-[project.optional-dependencies]
-telemetry = [
-    "opentelemetry-api>=1.20.0",
-    "opentelemetry-sdk>=1.20.0",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.20.0",
-    "opentelemetry-instrumentation-logging>=0.41b0",
-]
-
-[tool.hatch.metadata]
-allow-direct-references = true
-
+requires-python = ">=3.10"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: Apache Software License",  # Corrected classifier
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -76,6 +58,29 @@ classifiers = [
 [project.urls]
 "SourceCode" = "https://github.com/thothforge/thothctl"
 "HomePage" = "https://github.com/thothforge/thothctl"
+
+[project.optional-dependencies]
+# Security scanners that thothctl runs as command-line tools (never imported).
+scan = [
+    "checkov==3.2.451",
+    "terraform-compliance>=1.3.48",
+]
+dev = [
+    "pytest>=8.2.2",
+    "pytest-cov>=5.0.0",
+]
+telemetry = [
+    "opentelemetry-api>=1.20.0",
+    "opentelemetry-sdk>=1.20.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.20.0",
+    "opentelemetry-instrumentation-logging>=0.41b0",
+]
+all = [
+    "thothctl[scan,telemetry]",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.version]
 path = "src/thothctl/version.py"
@@ -136,8 +141,8 @@ exclude = [
 line-length = 88
 indent-width = 4
 
-# Assume Python 3.8
-target-version = "py38"
+# Minimum supported Python (matches requires-python)
+target-version = "py310"
 
 [tool.ruff.lint]
 # Enable Pyflakes (`F`) and a subset of the pycodestyle (`E`)  codes by default.
