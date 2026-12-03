@@ -31,7 +31,20 @@ class TestFindExecutable:
         empty.mkdir()
         monkeypatch.setenv("PATH", str(empty))
         monkeypatch.setattr(sys, "executable", str(venv_bin / "python"))
-        assert find_executable("checkov") == str(tool)
+        # The real scripts directory can contain a checkov of its own (CI installs one).
+        with patch("sysconfig.get_path", return_value=str(empty)):
+            assert find_executable("checkov") == str(tool)
+
+    def test_interpreter_directory_wins_over_the_scripts_directory(self, tmp_path, monkeypatch):
+        first, second = tmp_path / "first", tmp_path / "second"
+        first.mkdir()
+        second.mkdir()
+        wanted = _fake_tool(first, "checkov")
+        _fake_tool(second, "checkov")
+        monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
+        monkeypatch.setattr(sys, "executable", str(first / "python"))
+        with patch("sysconfig.get_path", return_value=str(second)):
+            assert find_executable("checkov") == str(wanted)
 
     def test_prefers_path_over_interpreter_directory(self, tmp_path, monkeypatch):
         on_path = tmp_path / "onpath"

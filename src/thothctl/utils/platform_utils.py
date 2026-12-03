@@ -44,10 +44,11 @@ def find_executable(tool: str) -> Optional[str]:
     if found:
         return found
 
-    candidates = {Path(sys.executable).parent}
+    # Interpreter directory first, then the scripts directory. A list keeps the order stable.
+    candidates = [Path(sys.executable).parent]
     scripts = sysconfig.get_path("scripts")
-    if scripts:
-        candidates.add(Path(scripts))
+    if scripts and Path(scripts) not in candidates:
+        candidates.append(Path(scripts))
     for directory in candidates:
         candidate = directory / executable_name
         if candidate.is_file() and os.access(candidate, os.X_OK):

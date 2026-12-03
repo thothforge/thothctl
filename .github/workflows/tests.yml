@@ -23,6 +23,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # test_invalid_terraform_caught runs `terraform validate`.
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Install ThothCTL
         run: pip install -e ".[dev,scan]"
 
