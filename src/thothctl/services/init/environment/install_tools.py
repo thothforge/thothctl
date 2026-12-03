@@ -8,6 +8,7 @@ import sys
 import inquirer
 from colorama import Fore
 
+from .install_k8s_tools import K8S_INSTALLERS, InstallError, install_k8s_tool
 from ...check.environment.check_environment import (
     get_tool_version,
     get_tools_name,
@@ -531,6 +532,11 @@ def install_tool(
         "conftest": install_conftest,
         "aws-cdk": install_aws_cdk,
     }
+    # Kubernetes tools: verified release downloads, no sudo.
+    for k8s_tool in K8S_INSTALLERS:
+        tool_installers[k8s_tool] = (
+            lambda name=k8s_tool: install_k8s_tool(name, versions[name])
+        )
 
     if tool_name in tool_installers:
         installer_func = tool_installers[tool_name]
@@ -613,6 +619,8 @@ def bootstrap_env(so):
             install_uv(version=versions["uv"])
             install_opa()
             install_conftest()
+            for k8s_tool in K8S_INSTALLERS:
+                install_k8s_tool(k8s_tool, versions[k8s_tool])
         else:
             logging.debug(f"{names} vs {selected_tools}")
             install_selected_tools(

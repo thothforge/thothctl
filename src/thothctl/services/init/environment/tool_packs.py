@@ -17,6 +17,7 @@ class ProjectType(Enum):
     TERRAGRUNT = "terraform-terragrunt"
     TOFU = "tofu"
     CDKV2 = "cdkv2"
+    KUBERNETES = "kubernetes"
     TERRAFORM_MODULE = "terraform_module"
     CUSTOM = "custom"
 
@@ -141,6 +142,31 @@ PACKS: Dict[str, ToolPack] = {
         ],
         prerequisites=[PREREQ_NODE, PREREQ_NPM],
         inherits_from="base",
+    ),
+    "kubernetes": ToolPack(
+        name="kubernetes",
+        description="Kubernetes manifests, Helm, Kustomize, Crossplane, kro, GitOps",
+        tools=[
+            "helm",
+            "kustomize",
+            "kubectl",
+            "kubeconform",
+            "kube-linter",
+            "kyverno",
+        ],
+        inherits_from="base",
+    ),
+    "helm": ToolPack(
+        name="helm",
+        description="Helm charts (same tools as the kubernetes pack)",
+        tools=[],
+        inherits_from="kubernetes",
+    ),
+    "kustomize": ToolPack(
+        name="kustomize",
+        description="Kustomize overlays (same tools as the kubernetes pack)",
+        tools=[],
+        inherits_from="kubernetes",
     ),
     "terraform_module": ToolPack(
         name="terraform_module",

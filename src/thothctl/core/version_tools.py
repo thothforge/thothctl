@@ -81,5 +81,41 @@ version_tools = """[
     "name": "conftest",
     "version": "0.67.1",
     "command": "conftest --version"
+  },
+  {
+    "name": "helm",
+    "version": "3.22.1",
+    "command": "helm version --short",
+    "group": "kubernetes"
+  },
+  {
+    "name": "kustomize",
+    "version": "5.8.3",
+    "command": "kustomize version",
+    "group": "kubernetes"
+  },
+  {
+    "name": "kubeconform",
+    "version": "0.8.0",
+    "command": "kubeconform -v",
+    "group": "kubernetes"
+  },
+  {
+    "name": "kube-linter",
+    "version": "0.8.3",
+    "command": "kube-linter version",
+    "group": "kubernetes"
+  },
+  {
+    "name": "kyverno",
+    "version": "1.20.0",
+    "command": "kyverno version",
+    "group": "kubernetes"
+  },
+  {
+    "name": "kubectl",
+    "version": "1.37.3",
+    "command": "kubectl version --client",
+    "group": "kubernetes"
   }
 ]"""

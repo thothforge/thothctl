@@ -16,9 +16,10 @@ from ....core.version_tools import version_tools
 class EnvironmentChecker:
     """Service class for checking development environment tools."""
 
-    def __init__(self):
+    def __init__(self, show_all: bool = False):
         self.console = Console()
         self.tools = self._load_tools()
+        self.show_all = show_all
 
     def _load_tools(self, mode: str = "generic") -> List[Dict]:
         """Load tools configuration."""
@@ -48,6 +49,29 @@ class EnvironmentChecker:
             version_output[:15] + "..." if len(version_output) > 15 else version_output
         )
 
+    def _visible_tools(self) -> List[Dict]:
+        """Tools to list. Grouped tools (for example Kubernetes) show only when relevant."""
+        grouped = {t.get("group") for t in self.tools if t.get("group")}
+        if self.show_all or not grouped:
+            return self.tools
+        relevant = self._relevant_groups()
+        return [
+            t for t in self.tools if not t.get("group") or t["group"] in relevant
+        ]
+
+    @staticmethod
+    def _relevant_groups(directory: str = ".") -> set:
+        """Groups that apply to the project in ``directory``."""
+        groups = set()
+        try:
+            from ....services.scan.kubernetes.detection import detect_kubernetes_types
+
+            if detect_kubernetes_types(directory):
+                groups.add("kubernetes")
+        except Exception:  # noqa: BLE001 - listing tools must never fail
+            pass
+        return groups
+
     def _check_tool_installed(self, tool: Dict) -> Tuple[bool, str]:
         """Check if a tool is installed and get its version."""
         command = tool.get("command", f"{tool['name']} --version")
@@ -67,7 +91,8 @@ class EnvironmentChecker:
 
     def check_environment(self) -> Dict:
         """Check all environment tools and return results."""
-        results = {"installed": [], "missing": [], "total": len(self.tools)}
+        visible = self._visible_tools()
+        results = {"installed": [], "missing": [], "total": len(visible)}
 
         # Create summary table
         table = Table(
@@ -81,7 +106,7 @@ class EnvironmentChecker:
         table.add_column("Current", style="blue", width=15)
         table.add_column("Recommended", style="yellow", width=15)
 
-        for tool in self.tools:
+        for tool in self._visible_tools():
             is_installed, version_output = self._check_tool_installed(tool)
 
             if is_installed:
