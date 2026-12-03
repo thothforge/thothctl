@@ -64,6 +64,8 @@ cli = TemplateConfigCommand.as_click_command(
                 "cdkv2-java",
                 "cdkv2-csharp",
                 "cdkv2-go",
+                "helm-gitops",
+                "kustomize-gitops",
                 "custom",
             ],
             case_sensitive=True,

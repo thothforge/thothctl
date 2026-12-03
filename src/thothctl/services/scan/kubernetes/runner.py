@@ -64,11 +64,21 @@ class KubernetesOptions:
             values=[Path(v) for v in data.get("values", [])],
             release_name=data.get("release_name") or "release",
             namespace=data.get("namespace") or "default",
-            kube_version=data.get("kube_version"),
+            kube_version=normalize_kube_version(data.get("kube_version")),
             allow_remote_bases=bool(data.get("allow_remote_bases", False)),
             policy_dir=data.get("policy_dir") or "policy",
             schema_locations=list(data.get("schema_locations", [])),
         )
+
+
+def normalize_kube_version(version: Optional[str]) -> Optional[str]:
+    """``1.31`` and ``v1.31`` become ``1.31.0``. kubeconform and Helm want a full version."""
+    if not version:
+        return None
+    parts = version.strip().lstrip("v").split(".")
+    while len(parts) < 3:
+        parts.append("0")
+    return ".".join(parts[:3])
 
 
 def status_result(status: str, message: str = "") -> Dict:
@@ -120,13 +130,13 @@ class KubernetesScanRunner:
 
         render_dir = self.base / "rendered"
         for chart in self.project.helm_charts:
-            self._render(
-                lambda c=chart: render_helm(
-                    c, self.root, render_dir, self.options.values,
-                    self.options.release_name, self.options.namespace, self.options.kube_version,
-                ),
-                chart,
-            )
+            for label, values, release, namespace in self._helm_renderings(chart):
+                self._render(
+                    lambda c=chart, v=values, r=release, n=namespace, l=label: render_helm(
+                        c, self.root, render_dir, v, r, n, self.options.kube_version, l,
+                    ),
+                    chart,
+                )
         for overlay in self.project.kustomize_roots:
             self._render(
                 lambda o=overlay: render_kustomize(
@@ -142,6 +152,36 @@ class KubernetesScanRunner:
 
         self._index = self._build_index()
         return sum(1 for p in self.stage.rglob("*") if p.is_file())
+
+    def _helm_renderings(self, chart: Path) -> List[tuple]:
+        """The ``(label, values files, release name, namespace)`` renderings for a chart.
+
+        Explicit ``--values`` render the chart once. Otherwise a chart that sits next to an
+        ``envs/`` directory (``apps/<app>/chart`` with ``apps/<app>/envs/<env>/values.yaml``) is
+        rendered once per environment, with ``envs/common.yaml`` first and the environment
+        file last, so the scan checks what each environment would deploy.
+        """
+        if self.options.values:
+            return [(None, self.options.values, self.options.release_name, self.options.namespace)]
+        envs = chart.parent / "envs"
+        renderings = []
+        if envs.is_dir():
+            common = envs / "common.yaml"
+            for env in sorted(p for p in envs.iterdir() if p.is_dir() and not p.is_symlink()):
+                values = env / "values.yaml"
+                files = [f for f in (common, values) if f.is_file() and self._inside_project(f)]
+                if values in files:
+                    # Same release and namespace names as the ApplicationSet: <app>-<env>.
+                    name = f"{chart.parent.name}-{env.name}"
+                    renderings.append((env.name, files, name, name))
+        return renderings or [(None, [], self.options.release_name, self.options.namespace)]
+
+    def _inside_project(self, path: Path) -> bool:
+        """Discovered files must not point outside the project (for example through a symlink)."""
+        try:
+            return path.resolve().is_relative_to(self.root)
+        except OSError:
+            return False
 
     def _render(self, action: Callable[[], RenderResult], source: Path) -> None:
         try:
@@ -270,7 +310,9 @@ class KubernetesScanRunner:
             raise ToolUnavailable(f"{tool} not found. {INSTALL_HINT}")
         return path
 
-    def _exec(self, cmd: List[str], ok_codes: Sequence[int] = (0, 1)) -> subprocess.CompletedProcess:
+    def _exec(
+        self, cmd: List[str], ok_codes: Sequence[int] = (0, 1), expect_output: bool = True
+    ) -> subprocess.CompletedProcess:
         result = subprocess.run(
             cmd,
             capture_output=True,
@@ -279,9 +321,9 @@ class KubernetesScanRunner:
             env=scrubbed_env(),
             cwd=self.base,
         )
-        if result.returncode not in ok_codes:
+        if result.returncode not in ok_codes or (expect_output and not result.stdout.strip()):
             detail = (result.stderr or result.stdout).strip().splitlines()
-            raise ToolFailure(f"exit {result.returncode}: {' '.join(detail[:2])[:300]}")
+            raise ToolFailure(f"exit {result.returncode}: {' '.join(detail[:2])[:300] or 'no output'}")
         return result
 
     def _save(self, out_dir: Path, name: str, text: str) -> None:
@@ -302,7 +344,11 @@ class KubernetesScanRunner:
             self._executable("trivy"), "config", "--format", "json",
             "--output", str(target), "--quiet", str(stage),
         ]
-        self._exec(cmd, ok_codes=(0,))
+        # Rendered output lives in a temp dir, so honour the project's own ignore file.
+        ignore = self.root / ".trivyignore"
+        if ignore.is_file() and not ignore.is_symlink():
+            cmd[-1:-1] = ["--ignorefile", str(ignore)]
+        self._exec(cmd, ok_codes=(0,), expect_output=False)
         return parsers.parse_trivy(target.read_text(encoding="utf-8"))
 
     def _kubeconform(self, stage: Path, out_dir: Path) -> parsers.ToolOutcome:
@@ -311,7 +357,7 @@ class KubernetesScanRunner:
             "-output", "json", "-ignore-missing-schemas",
         ]
         if self.options.kube_version:
-            cmd.extend(["-kubernetes-version", self.options.kube_version.lstrip("v")])
+            cmd.extend(["-kubernetes-version", self.options.kube_version])
         if self.options.schema_locations:
             cmd.extend(["-schema-location", "default"])
             for location in self.options.schema_locations:
@@ -360,21 +406,48 @@ class KubernetesScanRunner:
         policies = self._kubernetes_policy_dir() / "kyverno"
         if not policies.is_dir() or not any(policies.glob("*.y*ml")):
             raise ToolUnavailable(f"No Kyverno policies in {policies}")
-        # Kyverno reads only the top level of a directory, so give it one combined file.
-        combined = out_dir / "resources.yaml"
-        documents = [
-            path.read_text(encoding="utf-8", errors="replace").strip()
-            for path in sorted(stage.rglob("*"))
-            if path.is_file() and path.suffix.lower() in (".yaml", ".yml")
-        ]
-        combined.write_text("\n---\n".join(d for d in documents if d) + "\n", encoding="utf-8")
-        cmd = [
-            kyverno, "apply", str(policies), "--resource", str(combined),
-            "--policy-report", "--output-format", "json", "--remove-color",
-        ]
-        result = self._exec(cmd)
-        self._save(out_dir, "results.json", result.stdout)
-        if not result.stdout.strip():
-            # An empty report would read as "nothing wrong". Kyverno found nothing to evaluate.
-            raise ToolFailure("kyverno produced no report for the staged manifests")
-        return parsers.parse_kyverno(result.stdout)
+        # Kyverno reads only the top level of a directory, so give it combined files. It also
+        # stops when two objects have the same kind, namespace and name, so files that would
+        # collide go into separate batches.
+        outcome = parsers.ToolOutcome()
+        for number, documents in enumerate(self._kyverno_batches(stage), start=1):
+            combined = out_dir / f"resources-{number}.yaml"
+            combined.write_text("\n---\n".join(documents) + "\n", encoding="utf-8")
+            cmd = [
+                kyverno, "apply", str(policies), "--resource", str(combined),
+                "--policy-report", "--output-format", "json", "--remove-color",
+            ]
+            result = self._exec(cmd)
+            self._save(out_dir, f"results-{number}.json", result.stdout)
+            batch = parsers.parse_kyverno(result.stdout)
+            for name in ("passed", "failed", "skipped", "errors", "warnings"):
+                setattr(outcome, name, getattr(outcome, name) + getattr(batch, name))
+            outcome.findings.extend(batch.findings)
+        return outcome
+
+    @staticmethod
+    def _object_identity(doc: object) -> Optional[tuple]:
+        if classify_document(doc) is None:
+            return None
+        meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+        return (doc["apiVersion"], doc["kind"], meta.get("namespace", ""), meta.get("name", ""))
+
+    def _kyverno_batches(self, stage: Path) -> List[List[str]]:
+        """Group staged files into batches in which no object appears twice."""
+        batches: List[Dict] = []
+        for path in sorted(stage.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace").strip()
+            if not text:
+                continue
+            identities = {self._object_identity(d) for d in _load_documents(path)} - {None}
+            for batch in batches:
+                if not batch["identities"] & identities:
+                    break
+            else:
+                batch = {"identities": set(), "documents": []}
+                batches.append(batch)
+            batch["identities"] |= identities
+            batch["documents"].append(text)
+        return [b["documents"] for b in batches] or [[]]

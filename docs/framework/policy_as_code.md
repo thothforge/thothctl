@@ -819,10 +819,26 @@ Conftest evaluates each YAML document on its own, so every rule reads one object
 | K8S-012 | No `*` in Role and ClusterRole rules | deny |
 | K8S-013 | No `cluster-admin` binding to non-system subjects | deny |
 | K8S-014 | Not the `default` namespace | warn |
+| K8S-015 | No plaintext secret in a `Secret` (`data` / `stringData`); use External Secrets or Sealed Secrets | deny |
 
 Parameters (allowed capabilities, digest warning) are in `shared/policy/kubernetes/config.yaml` and are read as `data.config.kubernetes.*`.
 
 In the Kyverno policies, `severity: low` marks a rule as a warning. The Kyverno CLI reports its `Warn` action as `fail`, so ThothCTL uses the severity to keep warnings from failing the gate. Both forms are tested in the policy repository: `opa test` for Rego and `tests/kyverno/run.py` for Kyverno.
+
+### GitOps rules (Argo CD)
+
+These rules check Argo CD objects in a repository, before anything reaches a cluster. They follow the [Octopus Deploy GitOps guidance](https://octopus.com/docs/argo-cd): environments are folders, Kubernetes manifests are separate from Argo CD manifests, and an Application is set once and then left alone. They are Rego only.
+
+| ID | Rule | Severity |
+|----|------|----------|
+| GITOPS-001 | No inline `helm.values`, `valuesObject`, `parameters` or `fileParameters` in an Application. Keep values in the repository. | deny |
+| GITOPS-002 | No inline `kustomize` options (images, patches, namePrefix) in an Application | deny |
+| GITOPS-003 | `targetRevision` is not an environment branch (`dev`, `staging`, `prod`...). Promote by editing the next environment's folder. | deny |
+| GITOPS-004 | The chart comes from this repository, not an external Helm repository | warn |
+| GITOPS-005 | An ApplicationSet with templates uses `goTemplate: true` and `missingkey=error` | warn |
+| GITOPS-006 | The Application uses a named AppProject, not `default` | warn |
+
+`thothctl scan iac` renders a Helm chart once per environment when the chart sits next to an `envs/` folder (`apps/<app>/chart` and `apps/<app>/envs/<env>/values.yaml`). It layers `envs/common.yaml` and then the environment file, and uses `<app>-<env>` as release and namespace, as the ApplicationSet does. Passing `--values` renders the chart once instead.
 
 ## Related Documentation
 

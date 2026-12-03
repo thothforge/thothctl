@@ -295,6 +295,8 @@ cli = EnvInitCommand.as_click_command(
                 "kubernetes",
                 "helm",
                 "kustomize",
+                "helm-gitops",
+                "kustomize-gitops",
                 "terraform_module",
                 "custom",
             ],

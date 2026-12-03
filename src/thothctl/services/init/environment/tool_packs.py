@@ -168,6 +168,18 @@ PACKS: Dict[str, ToolPack] = {
         tools=[],
         inherits_from="kubernetes",
     ),
+    "helm-gitops": ToolPack(
+        name="helm-gitops",
+        description="Helm GitOps repository for Argo CD (same tools as the kubernetes pack)",
+        tools=[],
+        inherits_from="kubernetes",
+    ),
+    "kustomize-gitops": ToolPack(
+        name="kustomize-gitops",
+        description="Kustomize GitOps repository for Argo CD (same tools as the kubernetes pack)",
+        tools=[],
+        inherits_from="kubernetes",
+    ),
     "terraform_module": ToolPack(
         name="terraform_module",
         description="Terraform module development",

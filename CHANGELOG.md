@@ -5,6 +5,20 @@ All notable changes to ThothCTL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **GitOps rules** `GITOPS-001` to `GITOPS-006` and `K8S-015` (plaintext secrets) in the policy repository.
+- `helm-gitops` and `kustomize-gitops` project types: `init project`, `init template`, `init env` tool packs, and org structure rules (`rules/helm-gitops.toml`, `rules/kustomize-gitops.toml`). The scaffold repositories are not published yet.
+- Kubernetes scans render a Helm chart once per environment (`apps/<app>/chart` with `envs/<env>/values.yaml`).
+- A project `.trivyignore` is passed to Trivy in Kubernetes scans.
+
+### Fixed
+
+- `--kube-version 1.31` is normalized to `1.31.0`. kubeconform rejects the short form.
+- Kyverno no longer stops when two scanned files contain the same object. Files are applied in batches.
+
 ## [0.36.1] - 2026-12-20
 
 ### Fixed

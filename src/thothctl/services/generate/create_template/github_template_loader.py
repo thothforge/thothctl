@@ -28,6 +28,8 @@ class GitHubTemplateLoader:
         "cdkv2-java": "https://github.com/thothforge/cdkv2_java_scaffold.git",
         "cdkv2-csharp": "https://github.com/thothforge/cdkv2_csharp_scaffold.git",
         "cdkv2-go": "https://github.com/thothforge/cdkv2_go_scaffold.git",
+        "helm-gitops": "https://github.com/thothforge/helm_gitops_scaffold.git",
+        "kustomize-gitops": "https://github.com/thothforge/kustomize_gitops_scaffold.git",
     }
 
     def __init__(self, logger=None):

@@ -644,6 +644,8 @@ cli = ProjectInitCommand.as_click_command(help="Initialize a new project")(
                 "cdkv2",
                 "terraform_module",
                 "terragrunt",
+                "helm-gitops",
+                "kustomize-gitops",
                 "custom",
             ],
             case_sensitive=True,

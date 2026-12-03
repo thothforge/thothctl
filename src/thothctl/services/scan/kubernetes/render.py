@@ -114,10 +114,15 @@ def render_helm(
     release: str = "release",
     namespace: str = "default",
     kube_version: Optional[str] = None,
+    label: Optional[str] = None,
 ) -> RenderResult:
-    """Run ``helm template`` offline for one chart."""
+    """Run ``helm template`` offline for one chart.
+
+    ``label`` names one rendering of a chart that is rendered more than once, for
+    example once per environment.
+    """
     helm = _require("helm")
-    name = f"helm_{_slug(root, chart_dir)}"
+    name = f"helm_{_slug(root, chart_dir)}" + (f"_{label}" if label else "")
 
     missing = _missing_dependencies(chart_dir)
     if missing:
