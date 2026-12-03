@@ -87,6 +87,8 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 
 **Goal:** a team that deploys with Helm, Kustomize, Crossplane, kro, Argo CD or Flux gets the same scan, inventory, policy, documentation and generation flow that a Terraform team has today.
 
+**Spec:** [R1 Kubernetes and GitOps Support](specs/r1_kubernetes_support.md) covers the guard release (0.34.1) and the first slice (0.35.0: R1.1 to R1.3).
+
 **Approach:** reuse the existing scanners and policy loader first. Checkov, Trivy and KICS already read Kubernetes manifests, and Conftest reads any YAML. The first release is mostly routing, policies and documentation. New code starts at R1.4.
 
 ### Scope
