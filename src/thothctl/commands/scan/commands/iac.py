@@ -58,6 +58,8 @@ class RestoredIaCScanCommand(ClickCommand):
         **kwargs,
     ) -> None:
         """Execute original IaC security scan with unified HTML styling."""
+        tools_explicit = bool(tools)
+        tools = list(tools) or ["checkov"]
         # Store for post_execute
         self._post_to_pr = kwargs.get("post_to_pr", False)
         self._vcs_provider = kwargs.get("vcs_provider", "auto")
@@ -128,6 +130,14 @@ class RestoredIaCScanCommand(ClickCommand):
             policy_dir = kwargs.get("policy_dir")
             if policy_dir:
                 scan_options["policy_dir"] = policy_dir
+
+            # Project family routing and Kubernetes settings
+            project_type = (kwargs.get("project_type") or "auto").lower()
+            scan_options["_project_type_override"] = None if project_type == "auto" else project_type
+            scan_options["_tools_explicit"] = tools_explicit
+            scan_options["_kubernetes"] = self._kubernetes_settings(
+                code_directory, kwargs, policy_dir
+            )
 
             results = scan_service.execute_scans(
                 directory=code_directory,
@@ -414,6 +424,46 @@ class RestoredIaCScanCommand(ClickCommand):
 
         return options
 
+    def _kubernetes_settings(self, code_directory: str, kwargs: dict, policy_dir) -> dict:
+        """Kubernetes scan settings from .thothcf.toml and the command line.
+
+        Values files named in the repository's configuration must stay inside the
+        project, and ``allow_remote_bases`` can only come from the command line, so
+        the repository under scan cannot loosen its own scan.
+        """
+        settings: dict = {}
+        config_path = os.path.join(code_directory, ".thothcf.toml")
+        if os.path.isfile(config_path):
+            try:
+                import toml
+
+                settings = dict(toml.load(config_path).get("kubernetes", {}))
+            except Exception as exc:  # noqa: BLE001
+                self.logger.warning(f"Could not read [kubernetes] from .thothcf.toml: {exc}")
+        settings.pop("allow_remote_bases", None)
+
+        root = os.path.realpath(code_directory)
+        values = []
+        for item in settings.get("values", []) or []:
+            resolved = os.path.realpath(os.path.join(code_directory, str(item)))
+            if os.path.commonpath([root, resolved]) != root:
+                raise click.UsageError(
+                    f"[kubernetes] values file '{item}' is outside the project directory."
+                )
+            values.append(resolved)
+        for item in kwargs.get("values") or ():
+            if not os.path.isfile(item):
+                raise click.UsageError(f"--values file not found: {item}")
+            values.append(os.path.abspath(item))
+        settings["values"] = values
+
+        if kwargs.get("kube_version"):
+            settings["kube_version"] = kwargs["kube_version"]
+        settings["allow_remote_bases"] = bool(kwargs.get("allow_remote_bases"))
+        if policy_dir:
+            settings["policy_dir"] = policy_dir
+        return settings
+
     def _display_original_results(self, results: dict):
         """Display original scan results in a formatted table."""
         # Create summary table (original style)
@@ -449,7 +499,11 @@ class RestoredIaCScanCommand(ClickCommand):
             if isinstance(tool_results, dict) and tool_results:
                 # Get status
                 status = tool_results.get("status", "UNKNOWN")
-                status_style = "green" if status == "COMPLETE" else "red"
+                status_style = {
+                    "COMPLETE": "green",
+                    "NO_TARGETS": "yellow",
+                    "SKIPPED": "yellow",
+                }.get(status, "red")
 
                 # Extract counts from multiple sources
                 passed = failed = warnings = errors = skipped = total = 0
@@ -514,6 +568,9 @@ class RestoredIaCScanCommand(ClickCommand):
                         "kics": "🔍",
                         "terraform-compliance": "📋",
                         "opa": "📜",
+                        "kubeconform": "📐",
+                        "kube-linter": "🧹",
+                        "kyverno": "⚖",
                     }
                     icon = tool_icons.get(tool_name, "🔍")
 
@@ -660,6 +717,15 @@ class RestoredIaCScanCommand(ClickCommand):
                         border_style="green",
                     )
                     self.console.print(path_panel)
+            elif tool_results.get("status") in ("NO_TARGETS", "SKIPPED"):
+                note = tool_results.get("error") or tool_results.get("status")
+                self.console.print(
+                    Panel(
+                        f"[bold yellow]Nothing was scanned by this tool[/bold yellow]\n\n{note}",
+                        title=f"[bold yellow]{tool_name.title()}[/bold yellow]",
+                        border_style="yellow",
+                    )
+                )
             else:
                 # Show error information
                 error_info = tool_results.get("error", "Unknown error")
@@ -692,6 +758,20 @@ class RestoredIaCScanCommand(ClickCommand):
                 border_style="yellow",
             )
             self.console.print(summary_panel)
+        elif not any(
+            isinstance(res, dict) and res.get("status") == "COMPLETE"
+            for name, res in results.items()
+            if name != "summary"
+        ) and not failed_tools:
+            # Every tool reported NO_TARGETS or SKIPPED: nothing was checked.
+            self.console.print(
+                Panel(
+                    "[bold yellow]Nothing to scan[/bold yellow]\n\n"
+                    "No tool had files to check, so this result is not a pass.",
+                    title="[bold yellow]Security Status[/bold yellow]",
+                    border_style="yellow",
+                )
+            )
         elif failed_tools:
             # A scanner that did not run found nothing, which is not a pass.
             self.console.print(
@@ -1308,9 +1388,59 @@ cli = RestoredIaCScanCommand.as_click_command(
         "--tools",
         "-t",
         multiple=True,
-        default=["checkov"],
-        help="Security scanning tools to use (Note: KICS requires Docker)",
-        type=click.Choice(["checkov", "trivy", "kics", "terraform-compliance", "opa"]),
+        default=None,
+        help="Security scanning tools to use (default: checkov; Kubernetes projects "
+        "default to checkov, kubeconform, kube-linter, kyverno and opa). "
+        "Note: KICS requires Docker",
+        type=click.Choice(
+            [
+                "checkov",
+                "trivy",
+                "kics",
+                "terraform-compliance",
+                "opa",
+                "kubeconform",
+                "kube-linter",
+                "kyverno",
+            ]
+        ),
+    ),
+    click.option(
+        "--project-type",
+        type=click.Choice(
+            [
+                "auto",
+                "terraform",
+                "cloudformation",
+                "cdk",
+                "kubernetes",
+                "helm",
+                "kustomize",
+                "crossplane",
+                "kro",
+                "gitops",
+            ],
+            case_sensitive=False,
+        ),
+        default="auto",
+        help="Project family to scan (default: auto-detect)",
+    ),
+    click.option(
+        "--values",
+        multiple=True,
+        type=click.Path(),
+        help="Helm values file used to render charts (repeatable, later files override)",
+    ),
+    click.option(
+        "--kube-version",
+        default=None,
+        help="Kubernetes version for rendering and schema validation (for example 1.31)",
+    ),
+    click.option(
+        "--allow-remote-bases",
+        is_flag=True,
+        default=False,
+        help="Allow Kustomize to fetch remote bases while rendering (network access)",
     ),
     click.option(
         "--reports-dir",

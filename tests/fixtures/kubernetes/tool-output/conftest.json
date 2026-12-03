@@ -1,0 +1,138 @@
+[
+	{
+		"filename": "/stage/src/deploy.yaml",
+		"namespace": "main",
+		"successes": 1,
+		"warnings": [
+			{
+				"msg": "K8S-010: Deployment/web container 'web' should set readOnlyRootFilesystem: true",
+				"metadata": {
+					"query": "data.main.warn"
+				}
+			},
+			{
+				"msg": "K8S-011: Deployment/web container 'web' should define livenessProbe",
+				"metadata": {
+					"query": "data.main.warn"
+				}
+			},
+			{
+				"msg": "K8S-011: Deployment/web container 'web' should define readinessProbe",
+				"metadata": {
+					"query": "data.main.warn"
+				}
+			}
+		],
+		"failures": [
+			{
+				"msg": "K8S-001: Deployment/web container 'web' must not run privileged",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-002: Deployment/web must not set hostNetwork",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-003: Deployment/web must not use hostPath volume 'host'",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-004: Deployment/web container 'web' must run as non-root (runAsNonRoot: true or a non-zero runAsUser)",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-005: Deployment/web container 'web' must set allowPrivilegeEscalation: false",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-006: Deployment/web container 'web' adds capabilities that are not allowed: {\"SYS_ADMIN\"}",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-006: Deployment/web container 'web' must drop ALL capabilities",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-007: Deployment/web container 'web' must set seccompProfile to RuntimeDefault or Localhost",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-008: Deployment/web container 'web' must set resources.limits.cpu",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-008: Deployment/web container 'web' must set resources.limits.memory",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-008: Deployment/web container 'web' must set resources.requests.cpu",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-008: Deployment/web container 'web' must set resources.requests.memory",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-009: Deployment/web container 'web' image 'nginx:latest' uses the mutable tag 'latest'",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			}
+		]
+	},
+	{
+		"filename": "/stage/src/rbac.yaml",
+		"namespace": "main",
+		"successes": 30,
+		"failures": [
+			{
+				"msg": "K8S-012: ClusterRole/everything must not use '*' in rules[].apiGroups",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-012: ClusterRole/everything must not use '*' in rules[].resources",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-012: ClusterRole/everything must not use '*' in rules[].verbs",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			},
+			{
+				"msg": "K8S-013: ClusterRoleBinding/admin-for-dev binds cluster-admin to User 'dev@example.com'",
+				"metadata": {
+					"query": "data.main.deny"
+				}
+			}
+		]
+	}
+]

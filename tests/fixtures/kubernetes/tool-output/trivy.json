@@ -1,0 +1,450 @@
+{
+ "SchemaVersion": 2,
+ "Trivy": {
+  "Version": "0.75.0"
+ },
+ "ReportID": "01a23d82-0696-75bd-a887-f6d7ea5979a9",
+ "CreatedAt": "2026-12-03T12:04:21.270381384-08:00",
+ "ArtifactName": ".",
+ "ArtifactType": "filesystem",
+ "Results": [
+  {
+   "Target": "deploy.yaml",
+   "Class": "config",
+   "Type": "kubernetes",
+   "MisconfSummary": {
+    "Successes": 89,
+    "Failures": 23
+   },
+   "Misconfigurations": [
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0001",
+     "Title": "Can elevate its own privileges",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.allowPrivilegeEscalation' to false",
+     "Namespace": "builtin.kubernetes.KSV001",
+     "Query": "data.builtin.kubernetes.KSV001.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0003",
+     "Title": "Default capabilities: some containers do not drop all",
+     "Message": "Container 'web' of Deployment 'web' should add 'ALL' to 'securityContext.capabilities.drop'",
+     "Namespace": "builtin.kubernetes.KSV003",
+     "Query": "data.builtin.kubernetes.KSV003.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0004",
+     "Title": "Default capabilities: some containers do not drop any",
+     "Message": "Container 'web' of 'deployment' 'web' in 'default' namespace should set securityContext.capabilities.drop",
+     "Namespace": "builtin.kubernetes.KSV004",
+     "Query": "data.builtin.kubernetes.KSV004.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0005",
+     "Title": "SYS_ADMIN capability added",
+     "Message": "Container 'web' of Deployment 'web' should not include 'SYS_ADMIN' in 'securityContext.capabilities.add'",
+     "Namespace": "builtin.kubernetes.KSV005",
+     "Query": "data.builtin.kubernetes.KSV005.deny",
+     "Severity": "HIGH",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0009",
+     "Title": "Access to host network",
+     "Message": "Deployment 'web' should not set 'spec.template.spec.hostNetwork' to true",
+     "Namespace": "builtin.kubernetes.KSV009",
+     "Query": "data.builtin.kubernetes.KSV009.deny",
+     "Severity": "HIGH",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 5,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0011",
+     "Title": "CPU not limited",
+     "Message": "Container 'web' of Deployment 'web' should set 'resources.limits.cpu'",
+     "Namespace": "builtin.kubernetes.KSV011",
+     "Query": "data.builtin.kubernetes.KSV011.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0012",
+     "Title": "Runs as root user",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.runAsNonRoot' to true",
+     "Namespace": "builtin.kubernetes.KSV012",
+     "Query": "data.builtin.kubernetes.KSV012.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0013",
+     "Title": "Image tag \":latest\" used",
+     "Message": "Container 'web' of Deployment 'web' should specify an image tag",
+     "Namespace": "builtin.kubernetes.KSV013",
+     "Query": "data.builtin.kubernetes.KSV013.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0014",
+     "Title": "Root file system is not read-only",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.readOnlyRootFilesystem' to true",
+     "Namespace": "builtin.kubernetes.KSV014",
+     "Query": "data.builtin.kubernetes.KSV014.deny",
+     "Severity": "HIGH",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0015",
+     "Title": "CPU requests not specified",
+     "Message": "Container 'web' of Deployment 'web' should set 'resources.requests.cpu'",
+     "Namespace": "builtin.kubernetes.KSV015",
+     "Query": "data.builtin.kubernetes.KSV015.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0016",
+     "Title": "Memory requests not specified",
+     "Message": "Container 'web' of Deployment 'web' should set 'resources.requests.memory'",
+     "Namespace": "builtin.kubernetes.KSV016",
+     "Query": "data.builtin.kubernetes.KSV016.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0017",
+     "Title": "Privileged",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.privileged' to false",
+     "Namespace": "builtin.kubernetes.KSV017",
+     "Query": "data.builtin.kubernetes.KSV017.deny",
+     "Severity": "HIGH",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0018",
+     "Title": "Memory not limited",
+     "Message": "Container 'web' of Deployment 'web' should set 'resources.limits.memory'",
+     "Namespace": "builtin.kubernetes.KSV018",
+     "Query": "data.builtin.kubernetes.KSV018.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0020",
+     "Title": "Runs with UID <= 10000",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.runAsUser' > 10000",
+     "Namespace": "builtin.kubernetes.KSV020",
+     "Query": "data.builtin.kubernetes.KSV020.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0021",
+     "Title": "Runs with GID <= 10000",
+     "Message": "Container 'web' of Deployment 'web' should set 'securityContext.runAsGroup' > 10000",
+     "Namespace": "builtin.kubernetes.KSV021",
+     "Query": "data.builtin.kubernetes.KSV021.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0022",
+     "Title": "Specific capabilities added",
+     "Message": "Container 'web' of Deployment 'web' should not set 'securityContext.capabilities.add'",
+     "Namespace": "builtin.kubernetes.KSV022",
+     "Query": "data.builtin.kubernetes.KSV022.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0023",
+     "Title": "hostPath volumes mounted",
+     "Message": "Deployment 'web' should not set 'spec.template.volumes.hostPath'",
+     "Namespace": "builtin.kubernetes.KSV023",
+     "Query": "data.builtin.kubernetes.KSV023.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 5,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0030",
+     "Title": "Runtime/Default Seccomp profile not set",
+     "Message": "Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'",
+     "Namespace": "builtin.kubernetes.KSV030",
+     "Query": "data.builtin.kubernetes.KSV030.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0104",
+     "Title": "Seccomp policies disabled",
+     "Message": "container \"web\" of deployment \"web\" in \"default\" namespace should specify a seccomp profile",
+     "Namespace": "builtin.kubernetes.KSV104",
+     "Query": "data.builtin.kubernetes.KSV104.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0105",
+     "Title": "Containers must not set runAsUser to 0",
+     "Message": "securityContext.runAsUser should be set to a value greater than 0",
+     "Namespace": "builtin.kubernetes.KSV105",
+     "Query": "data.builtin.kubernetes.KSV105.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 20,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0106",
+     "Title": "Container capabilities must only include NET_BIND_SERVICE",
+     "Message": "container should drop all",
+     "Namespace": "builtin.kubernetes.KSV106",
+     "Query": "data.builtin.kubernetes.KSV106.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 18,
+      "EndLine": 24
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0110",
+     "Title": "Workloads in the default namespace",
+     "Message": "deployment web in default namespace should set metadata.namespace to a non-default namespace",
+     "Namespace": "builtin.kubernetes.KSV110",
+     "Query": "data.builtin.kubernetes.KSV110.deny",
+     "Severity": "LOW",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 3,
+      "EndLine": 4
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0118",
+     "Title": "Default security context configured",
+     "Message": "deployment web in default namespace is using the default security context, which allows root privileges",
+     "Namespace": "builtin.kubernetes.KSV118",
+     "Query": "data.builtin.kubernetes.KSV118.deny",
+     "Severity": "HIGH",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 12,
+      "EndLine": 24
+     }
+    }
+   ]
+  },
+  {
+   "Target": "rbac.yaml",
+   "Class": "config",
+   "Type": "kubernetes",
+   "MisconfSummary": {
+    "Successes": 112,
+    "Failures": 3
+   },
+   "Misconfigurations": [
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0044",
+     "Title": "No wildcard verb and resource roles",
+     "Message": "Role permits wildcard verb on wildcard resource",
+     "Namespace": "builtin.kubernetes.KSV044",
+     "Query": "data.builtin.kubernetes.KSV044.deny",
+     "Severity": "CRITICAL",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 6,
+      "EndLine": 8
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0046",
+     "Title": "Manage all resources",
+     "Message": "ClusterRole 'everything' shouldn't manage all resources",
+     "Namespace": "builtin.kubernetes.KSV046",
+     "Query": "data.builtin.kubernetes.KSV046.deny",
+     "Severity": "CRITICAL",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 6,
+      "EndLine": 8
+     }
+    },
+    {
+     "Type": "Kubernetes Security Check",
+     "ID": "KSV-0111",
+     "Title": "User with admin access",
+     "Message": "ClusterRoleBinding 'admin-for-dev' should not bind to roles [\"cluster-admin\", \"admin\", \"edit\"]",
+     "Namespace": "builtin.kubernetes.KSV111",
+     "Query": "data.builtin.kubernetes.KSV111.deny",
+     "Severity": "MEDIUM",
+     "Status": "FAIL",
+     "CauseMetadata": {
+      "Provider": "Kubernetes",
+      "Service": "general",
+      "StartLine": 12,
+      "EndLine": 13
+     }
+    }
+   ]
+  }
+ ]
+}

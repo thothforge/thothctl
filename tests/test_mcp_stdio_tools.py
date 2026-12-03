@@ -83,3 +83,51 @@ def test_workflow_devsecops_passes_phase_and_policy_dir():
         "thothctl", "workflow", "devsecops", "--phase", "pre-deploy",
         "--enforcement", "hard", "--policy-dir", "p",
     ]
+
+
+def test_scan_iac_kubernetes_parameters(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "values-prod.yaml").write_text("a: 1")
+    cmd = _run(
+        srv.thothctl_scan_iac,
+        tools=["kube-linter", "kyverno"],
+        project_type="helm",
+        values=["values-prod.yaml"],
+    )
+    assert cmd == [
+        "thothctl", "scan", "iac", "--tools", "kube-linter", "--tools", "kyverno",
+        "--project-type", "helm", "--values", str((tmp_path / "values-prod.yaml").resolve()),
+    ]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"tools": ["checkov; rm -rf /"]},
+        {"tools": ["--help"]},
+        {"project_type": "everything"},
+    ],
+)
+def test_scan_iac_rejects_unknown_tools_and_types(kwargs):
+    with patch.object(srv, "_run_cmd") as run, pytest.raises(ValueError):
+        asyncio.run(srv.thothctl_scan_iac(**kwargs))
+    run.assert_not_called()
+
+
+def test_scan_iac_values_must_stay_inside_the_project(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "secret.yaml"
+    outside.write_text("x: 1")
+    monkeypatch.chdir(project)
+    with patch.object(srv, "_run_cmd") as run, pytest.raises(ValueError):
+        asyncio.run(srv.thothctl_scan_iac(values=[str(outside)]))
+    with pytest.raises(ValueError):
+        asyncio.run(srv.thothctl_scan_iac(values=["../secret.yaml"]))
+    with pytest.raises(ValueError):
+        asyncio.run(srv.thothctl_scan_iac(values=["missing.yaml"]))
+    run.assert_not_called()
+
+
+def test_scan_iac_without_tools_lets_the_cli_choose_the_default():
+    assert _run(srv.thothctl_scan_iac) == ["thothctl", "scan", "iac"]

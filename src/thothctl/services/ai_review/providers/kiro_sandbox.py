@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional
 
+from ....utils.safe_env import scrubbed_env as _scrubbed_env
 from ..config.autonomy import AutonomyLevel
 
 logger = logging.getLogger(__name__)
@@ -138,15 +139,6 @@ def trust_arguments(
 
 # ── Environment scrubbing ────────────────────────────────────────────────────
 
-_ENV_ALLOW_EXACT = {
-    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "TZ",
-    "TMPDIR", "TEMP", "TMP", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
-    "CURL_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
-    "http_proxy", "https_proxy", "no_proxy", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
-    "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR", "WSL_DISTRO_NAME",
-    # Windows needs these to start a process.
-    "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATHEXT", "COMSPEC",
-}
 # KIRO_* carries the headless API key and Kiro settings.
 _ENV_ALLOW_PREFIXES = ("LC_", "KIRO_")
 
@@ -161,13 +153,7 @@ def scrubbed_env(
     """
     environ = os.environ if environ is None else environ
     extra = set(passthrough) | set(_split(environ.get(ENV_PASSTHROUGH, "")))
-    return {
-        key: value
-        for key, value in environ.items()
-        if key in _ENV_ALLOW_EXACT
-        or key in extra
-        or key.startswith(_ENV_ALLOW_PREFIXES)
-    }
+    return _scrubbed_env(environ, passthrough=extra, prefixes=_ENV_ALLOW_PREFIXES)
 
 
 # ── Sandbox copy ─────────────────────────────────────────────────────────────

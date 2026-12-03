@@ -14,6 +14,15 @@ from ...utils.common.create_compliance_html_reports import (
 from ...utils.common.create_html_reports import HTMLReportGenerator
 from ...utils.common.delete_directory import DirectoryManager
 from ...utils.platform_utils import find_executable
+from .kubernetes import K8S_TYPES, discover
+from .kubernetes.runner import (
+    DEFAULT_TOOLS as K8S_DEFAULT_TOOLS,
+    K8S_ONLY_TOOLS,
+    SUPPORTED_TOOLS as K8S_SUPPORTED_TOOLS,
+    KubernetesOptions,
+    KubernetesScanRunner,
+    status_result,
+)
 from .report_parser import parse_checkov_dir, parse_tool_result
 
 # from .scanners.tfsec import TFSecScanner
@@ -87,13 +96,14 @@ class ScanService:
 
             # Validate and prepare scanners
             scanners = [
-                self.available_scanners[tool]
+                tool
                 for tool in selected_tools
-                if tool in self.available_scanners
+                if tool in self.available_scanners or tool in K8S_ONLY_TOOLS
             ]
 
             if not scanners:
                 raise ValueError("No valid scanners selected")
+            requested_tools = list(selected_tools)
 
             # Create orchestrator and run scans
             self.logger.info(f"Executing scans with options: {options}")
@@ -112,9 +122,28 @@ class ScanService:
             results = {}
             total_issues = 0
 
+            # Which project families to scan. Private keys are set by the scan command.
+            override = options.pop("_project_type_override", None) or "auto"
+            tools_explicit = options.pop("_tools_explicit", True)
+            k8s_settings = options.pop("_kubernetes", None)
+            k8s_project = None
+            if override == "auto" or override in K8S_TYPES:
+                k8s_project = discover(directory)
+                if override in K8S_TYPES and override not in k8s_project.types:
+                    k8s_project = None
+            run_kubernetes = k8s_project is not None and k8s_project.found
+            if override in K8S_TYPES:
+                run_legacy = False
+            elif override != "auto":
+                run_legacy = True
+            else:
+                # Anything that is not Kubernetes keeps the established flow, including
+                # directories with no IaC, so existing behavior does not change.
+                run_legacy = self._has_legacy_iac(directory) or not run_kubernetes
+
             # A missing Checkov must be an explicit failure. Without this the
             # absence of reports is parsed as "no findings".
-            if "checkov" in selected_tools and not find_executable("checkov"):
+            if run_legacy and "checkov" in selected_tools and not find_executable("checkov"):
                 message = (
                     "Checkov executable not found. "
                     'Install the scanners with: pip install "thothctl[scan]"'
@@ -136,8 +165,9 @@ class ScanService:
             options["_project_type"] = project_type
 
             # Process Checkov reports if selected
-            if "checkov" in selected_tools:
+            if run_legacy and "checkov" in selected_tools:
                 checkov_reports_path = path.join(reports_path, "checkov")
+                nothing_scanned = False
 
                 if project_type in ("cloudformation", "cdk"):
                     # CloudFormation/CDK: scan templates directly with --framework cloudformation
@@ -169,9 +199,10 @@ class ScanService:
                         self.logger.info(
                             "No CloudFormation templates found for Checkov"
                         )
+                        nothing_scanned = True
                 else:
                     # Terraform: use recursive scan (existing behavior)
-                    self._recursive_terraform_scan(
+                    stack_results = self._recursive_terraform_scan(
                         directory=directory,
                         reports_dir=checkov_reports_path,
                         options=options.get("checkov", {}),
@@ -179,6 +210,7 @@ class ScanService:
                         max_workers=max_workers,
                         compact=compact,
                     )
+                    nothing_scanned = not stack_results
 
                 # Process the directory to generate HTML/compliance reports
                 checkov_scan_dir = path.join(checkov_reports_path, "security-scan")
@@ -189,9 +221,16 @@ class ScanService:
 
                 # Parse all Checkov results using unified parser
                 checkov_report = parse_checkov_dir(checkov_reports_path)
+                if nothing_scanned:
+                    # No stacks or templates were scanned. An empty result is not a pass.
+                    checkov_report.status = "NO_TARGETS"
+                    checkov_report.error_message = (
+                        "No Terraform stacks or CloudFormation templates found"
+                    )
 
                 results["checkov"] = {
                     "status": checkov_report.status,
+                    "error": checkov_report.error_message,
                     "report_path": checkov_report.report_path,
                     "detailed_reports": checkov_report.detailed,
                     "issues_count": checkov_report.issues_count,
@@ -220,7 +259,7 @@ class ScanService:
             other_scanners = [
                 self.available_scanners[tool]
                 for tool in selected_tools
-                if tool in self.available_scanners and tool != "checkov"
+                if run_legacy and tool in self.available_scanners and tool != "checkov"
             ]
             if other_scanners:
                 orchestrator = ScanOrchestrator(other_scanners)
@@ -238,6 +277,31 @@ class ScanService:
                         "findings": raw_result.get("findings", []),
                     }
                     total_issues += tool_report.issues_count
+
+            if run_kubernetes:
+                if tools_explicit:
+                    k8s_tools = [t for t in requested_tools if t in K8S_SUPPORTED_TOOLS]
+                else:
+                    k8s_tools = list(K8S_DEFAULT_TOOLS)
+                runner = KubernetesScanRunner(
+                    k8s_project,
+                    reports_path,
+                    KubernetesOptions.from_dict(k8s_settings),
+                )
+                k8s_results = runner.run(k8s_tools, explicit=tools_explicit) if k8s_tools else {}
+                for tool, tool_result in k8s_results.items():
+                    # In a mixed repository keep the Terraform and Kubernetes results apart.
+                    key = f"{tool}@kubernetes" if tool in results else tool
+                    results[key] = tool_result
+                    total_issues += tool_result.get("issues_count", 0)
+
+            # Kubernetes-only tools requested for a project that has none.
+            if not run_kubernetes:
+                for tool in K8S_ONLY_TOOLS:
+                    if tool in requested_tools and tool not in results:
+                        results[tool] = status_result(
+                            "NO_TARGETS", f"{tool} applies to Kubernetes projects only"
+                        )
 
             # Add total issues to results
             results["summary"] = {"total_issues": total_issues}
@@ -362,6 +426,17 @@ class ScanService:
         if has_cfn:
             return "cloudformation"
         return "terraform"
+
+    def _has_legacy_iac(self, directory: str) -> bool:
+        """True when Terraform, Terragrunt, CDK, CloudFormation or a tfplan.json is present."""
+        root = Path(directory)
+        if (root / "cdk.out").is_dir() or (root / "cdk.json").exists():
+            return True
+        if next(root.rglob("*.tf"), None) or next(root.rglob("terragrunt.hcl"), None):
+            return True
+        if next(root.rglob("tfplan.json"), None):
+            return True
+        return bool(self._find_cloudformation_templates(directory)[:1])
 
     def _find_cloudformation_templates(self, directory: str) -> List[str]:
         """Find CloudFormation template files (YAML/JSON with Resources key)."""

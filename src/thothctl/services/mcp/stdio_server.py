@@ -314,26 +314,75 @@ async def thothctl_remove_space(space_name: str) -> str:
 # --- Scan commands ---
 
 
+SCAN_TOOLS = (
+    "checkov",
+    "trivy",
+    "kics",
+    "terraform-compliance",
+    "opa",
+    "kubeconform",
+    "kube-linter",
+    "kyverno",
+)
+PROJECT_TYPES = (
+    "auto",
+    "terraform",
+    "cloudformation",
+    "cdk",
+    "kubernetes",
+    "helm",
+    "kustomize",
+    "crossplane",
+    "kro",
+    "gitops",
+)
+
+
+def _project_file(path: str) -> str:
+    """A values file path that exists inside the working directory."""
+    import os
+
+    root = os.path.realpath(os.getcwd())
+    resolved = os.path.realpath(path)
+    if os.path.commonpath([root, resolved]) != root or not os.path.isfile(resolved):
+        raise ValueError(f"values file must be an existing file inside the project: {path!r}")
+    return resolved
+
+
 @server.tool(
     name="thothctl_scan_iac",
     description=(
-        "Run multi-tool security scanning on IaC (Checkov, Trivy, KICS, OPA, "
-        "terraform-compliance). policy_dir selects OPA policies (path or Git URL)."
+        "Run multi-tool security scanning on IaC: Terraform, CloudFormation, CDK and "
+        "Kubernetes (manifests, Helm, Kustomize, Crossplane, kro, GitOps). Tools: checkov, "
+        "trivy, kics, terraform-compliance, opa, kubeconform, kube-linter, kyverno. "
+        "policy_dir selects policies (path or Git URL). project_type restricts the scan. "
+        "values lists Helm values files inside the project."
     ),
 )
 async def thothctl_scan_iac(
     tools: Optional[list] = None,
     enforcement: Optional[str] = None,
     policy_dir: Optional[str] = None,
+    project_type: Optional[str] = None,
+    values: Optional[list] = None,
 ) -> str:
     _choice(enforcement, ENFORCEMENT_MODES, "enforcement")
+    _choice(project_type, PROJECT_TYPES, "project_type")
+    for tool in tools or []:
+        _choice(tool, SCAN_TOOLS, "tools")
     cmd = ["thothctl", "scan", "iac"]
-    for tool in tools or ["checkov"]:
+    # Without --tools the CLI picks the default for the project (Kubernetes projects get
+    # their own set). Passing checkov here would make that choice explicit.
+    for tool in tools or []:
         cmd.extend(["--tools", tool])
     if enforcement:
         cmd.extend(["--enforcement", enforcement])
     if policy_dir:
         cmd.extend(["--policy-dir", policy_dir])
+    if project_type:
+        cmd.extend(["--project-type", project_type])
+    for item in values or []:
+        cmd.extend(["--values", _project_file(item)])
     return _run_cmd(cmd, timeout=300)
 
 
