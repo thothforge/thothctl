@@ -1,6 +1,6 @@
 # R1 — Kubernetes and GitOps Support
 
-> **Status**: Proposed | **Roadmap**: [R1](../roadmap_2026.md#r1-kubernetes-and-gitops) | **Target**: v0.34.1 (guard), v0.35.0 (first slice)
+> **Status**: Implemented in v0.35.0 (first slice). See [section 15](#15-as-built-v0350) for where the build differs from this proposal. | **Roadmap**: [R1](../roadmap_2026.md#r1-kubernetes-and-gitops)
 > **Depends on**: none for the first slice. R1.5 (diff) and R1.6 (generate) depend on R2 (adapter contract).
 > **Last updated**: 2026-12-02
 
@@ -407,10 +407,10 @@ These decisions block the first slice. The defaults are proposed.
 
 | # | Question | Proposed default | Effect if changed |
 |---|----------|------------------|-------------------|
-| 1 | Kyverno policies in the first slice? | No. Rego only. Add Kyverno when admission-time enforcement is wanted, tested against the same fixtures. | Adds a `kyverno test` CI step and a second policy language to maintain. |
-| 2 | Which linter ships by default? | `kube-linter`: single binary, SARIF output, small. `kubescape` (NSA, CIS frameworks) can be added later as an option. | Changes section 6.1, the tool pack, and parsers. |
-| 3 | Where do Kubernetes policies live? | `org-iac-policies`, under `shared/policy/kubernetes/`. | A separate repository needs its own CI and a second policy source setting. |
-| 4 | Cluster access | None in the first slice. Render-only. A read-only diff is R1.5. | None for this spec. |
+| 1 | Kyverno policies in the first slice? | **Decided: yes.** Rego and Kyverno, tested against the same fixtures. | Adds a Kyverno CI step and a second policy language to maintain. |
+| 2 | Which linter ships by default? | **Decided: `kube-linter` now, `kubescape` in phase two.** | Phase two adds a scanner, a parser and a tool pack entry. |
+| 3 | Where do Kubernetes policies live? | **Decided: `org-iac-policies`, under `shared/policy/kubernetes/`.** | None. |
+| 4 | Cluster access | **Decided: allowed, read-only.** The first slice does not use it. R1.5 (diff, drift) will. | None for this slice. |
 
 ## 13. Risks
 
@@ -437,3 +437,55 @@ These decisions block the first slice. The defaults are proposed.
 | 7 | Docs (scan, project types, policies), MCP parameters, skill update, What's New, roadmap status. | 0.35.0 |
 
 Steps 2 and 3 can proceed in parallel after step 1. Step 4 can start as soon as the fixtures from step 6 exist.
+
+## 15. As built (v0.35.0)
+
+This section lists where the implementation differs from the text above. The text above is kept as the design record.
+
+### Decisions
+
+| Decision | Outcome |
+|----------|---------|
+| Kyverno | Included. Kyverno 1.20 removed execution of legacy `kyverno.io/v1` `ClusterPolicy`, so the policies are CEL `policies.kyverno.io/v1` `ValidatingPolicy` with `autogen` for pod controllers. |
+| Linter | `kube-linter` ships now. `kubescape` is phase two (roadmap R1.10). |
+| Policy location | `org-iac-policies/shared/policy/kubernetes/`, with Kyverno files in `kyverno/`. Conftest loads only `.rego` files, so the YAML next to them does not interfere. |
+| Cluster access | Approved as read-only, for R1.5. Nothing in this slice reads from a cluster. |
+| Tools | `helm`, `kustomize`, `kubectl`, `kubeconform`, `kube-linter` and `kyverno` are added to `init env` and `check environment`. `kubectl` is installed for R1.5 and is not used yet. |
+
+### Differences from the proposal
+
+| Proposal | As built | Why |
+|----------|----------|-----|
+| 0.34.1 guard release, then 0.35.0 | One release, 0.35.0 | The full slice replaced the need for a guard. Kubernetes is scanned, not refused. |
+| `UNSUPPORTED` status | Not used | No Kubernetes type is unsupported. |
+| `SKIPPED` only for `NO_TARGETS`-like cases | A default tool that is not installed is `SKIPPED`. A tool named with `-t` that is missing is `FAIL`. | A fresh machine should not fail a default scan because an optional tool is missing, and an explicit request must not be ignored. |
+| Default tools: checkov, kubeconform, opa | checkov, kubeconform, kube-linter, kyverno, opa | Kyverno and kube-linter were approved. |
+| `[kubernetes.environments.<name>]` values | `[kubernetes] values = [...]` only | Environment selection needs a new option. Use `--values` per run for now. |
+| Trivy scans rendered output | Same. Trivy is opt-in with `-t trivy`. | Avoids duplicate Checkov and Trivy findings by default. |
+| `Detect` returns a set from `ScanService` | `discover()` and `detect_kubernetes_types()` in `services/scan/kubernetes/detection.py`. The legacy `detect_project_type` is unchanged. | Keeps Terraform, CloudFormation and CDK behavior identical. |
+| Kustomize: render roots | Only overlays that no other kustomization references are rendered. | Bases would otherwise be reported twice. |
+| Kyverno warnings | `severity: low` means warning | The Kyverno CLI reports the `Warn` action as `fail`. |
+| Kyverno input | One combined multi-document file | The CLI reads only the top level of a `--resource` directory and returns nothing for nested files. An empty report is a failure. |
+| Acceptance 2: `plain-good` has zero findings from every tool | Zero findings from the ThothCTL policies (Rego and Kyverno). Checkov and kube-linter report their own stricter checks. | Their rule sets are not ours to control. |
+
+### Acceptance criteria
+
+| # | Criterion | Status |
+|---|-----------|--------|
+| 1 | Section 1 sample reports failures and exits 1 under `--enforcement hard` | Met (`TestCommand`) |
+| 2 | `plain-good` has no findings from ThothCTL policies | Met (Rego, Kyverno) |
+| 3 | A chart renders with the given values and findings point to the template | Met |
+| 4 | A chart missing required values reports `FAIL` with the Helm error | Met |
+| 5 | A Kustomize overlay with a remote base is refused | Met |
+| 6 | A missing tool is `FAIL` with the install hint | Met |
+| 7 | Terraform and manifests in one repository produce one report | Met (`checkov` and `checkov@kubernetes`) |
+| 8 | A directory with no supported files says `Nothing to scan`, exit 0 under hard | Met |
+| 9 | The render process environment has no `AWS_*` variable | Met (tested) |
+| 10 | Existing Terraform, CloudFormation and CDK tests are unchanged | Met. The full suite passes except three mermaid tests that already failed on `main`. |
+
+### Open items
+
+- The web dashboard reads HTML and XML reports. The Kubernetes tools write JSON, so their results appear in the unified `scan_report.html` and are not verified in the dashboard.
+- kubeconform needs network access for schemas unless `schema_locations` is set.
+- The kro example fixture follows the public `ResourceGraphDefinition` format and has not been checked against a running kro.
+

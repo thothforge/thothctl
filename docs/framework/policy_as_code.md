@@ -792,6 +792,38 @@ The intent-to-IaC generation engine (roadmap) will read these same policy files 
 
 ---
 
+## Kubernetes policies
+
+Kubernetes policies live in the policy repository under `shared/policy/kubernetes/`, in two forms that implement the same rules:
+
+| Form | Path | Run by |
+|------|------|--------|
+| Rego | `shared/policy/kubernetes/*.rego` | `thothctl scan iac -t opa` (Conftest) |
+| Kyverno `ValidatingPolicy` | `shared/policy/kubernetes/kyverno/*.yaml` | `thothctl scan iac -t kyverno` |
+
+Conftest evaluates each YAML document on its own, so every rule reads one object. Kyverno 1.20 removed legacy `ClusterPolicy`, so the Kyverno files use `policies.kyverno.io/v1` `ValidatingPolicy` (CEL) with `autogen` to extend each Pod rule to Deployments, StatefulSets, DaemonSets, Jobs and CronJobs.
+
+| ID | Rule | Level |
+|----|------|-------|
+| K8S-001 | No privileged containers | deny |
+| K8S-002 | No `hostNetwork`, `hostPID`, `hostIPC` | deny |
+| K8S-003 | No `hostPath` volumes | deny |
+| K8S-004 | Run as non-root | deny |
+| K8S-005 | `allowPrivilegeEscalation: false` | deny |
+| K8S-006 | Drop `ALL` capabilities, add only allowed ones | deny |
+| K8S-007 | seccomp `RuntimeDefault` or `Localhost` | deny |
+| K8S-008 | CPU and memory requests and limits | deny |
+| K8S-009 | Image has a tag other than `latest`, or a digest | deny |
+| K8S-010 | `readOnlyRootFilesystem: true` | warn |
+| K8S-011 | Liveness and readiness probes | warn |
+| K8S-012 | No `*` in Role and ClusterRole rules | deny |
+| K8S-013 | No `cluster-admin` binding to non-system subjects | deny |
+| K8S-014 | Not the `default` namespace | warn |
+
+Parameters (allowed capabilities, digest warning) are in `shared/policy/kubernetes/config.yaml` and are read as `data.config.kubernetes.*`.
+
+In the Kyverno policies, `severity: low` marks a rule as a warning. The Kyverno CLI reports its `Warn` action as `fail`, so ThothCTL uses the severity to keep warnings from failing the gate. Both forms are tested in the policy repository: `opa test` for Rego and `tests/kyverno/run.py` for Kyverno.
+
 ## Related Documentation
 
 - [Customizing Project Structure Rules](commands/check/customizing_rules.md)

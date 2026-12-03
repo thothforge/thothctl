@@ -1,5 +1,27 @@
 # What's New
 
+## v0.35.0 — Kubernetes Scanning (December 2026)
+
+### Highlights
+
+!!! success "Scan Kubernetes with the same command"
+    ```bash
+    thothctl init env --project-type kubernetes     # install helm, kustomize, kubeconform, kube-linter, kyverno
+    thothctl scan iac                               # manifests, charts, overlays, Crossplane, kro, GitOps
+    thothctl scan iac --values values/prod.yaml --enforcement hard
+    ```
+
+- **Detection from file contents.** Manifests, Helm charts, Kustomize overlays, Crossplane, kro and Argo CD/Flux objects. Values files, Helm templates and CloudFormation templates are ignored.
+- **Five tools by default:** Checkov, kubeconform, kube-linter, Kyverno and OPA/Conftest. Trivy with `-t trivy`.
+- **Offline rendering.** Charts and overlays are rendered once, with no network access, no plugins and a scrubbed environment. Findings point to the chart template or overlay.
+- **Policies `K8S-001` to `K8S-014`** as Rego and as Kyverno `ValidatingPolicy` (CEL), covering Pod Security Standards, resources, image tags and RBAC.
+- **Tool install.** `init env --project-type kubernetes` downloads each tool, verifies its SHA-256 and installs it without `sudo`.
+- **Fix:** a Kubernetes project used to be reported as clean. An empty result is now `Nothing to scan`, never a pass.
+
+See [Kubernetes scanning](framework/commands/scan/scan_iac.md#kubernetes) and [Kubernetes policies](framework/policy_as_code.md#kubernetes-policies).
+
+---
+
 ## v0.34.0 — Safer Agents, Extras for Scanners (December 2026)
 
 ### Highlights

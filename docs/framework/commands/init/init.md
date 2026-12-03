@@ -348,3 +348,19 @@ thothctl --debug init project --project-name my-project
 - [thothctl init space](init.md): Initialize a new space
 - [thothctl list projects](../../use_cases/space_management.md): List all projects
 - [thothctl remove project](../../use_cases/space_management.md): Remove a project
+
+## thothctl init env
+
+Install the tools a project type needs. Tools are grouped in packs, and every pack includes the base security tools (Checkov, Trivy, OPA, Conftest).
+
+```bash
+thothctl init env --project-type kubernetes
+```
+
+| Pack | Adds |
+|------|------|
+| `terraform`, `tofu`, `terraform-terragrunt` | Terraform or OpenTofu, tflint, terraform-docs, Terragrunt |
+| `cdkv2` | AWS CDK |
+| `kubernetes` (also `helm`, `kustomize`) | `helm`, `kustomize`, `kubectl`, `kubeconform`, `kube-linter`, `kyverno` |
+
+The Kubernetes tools are release binaries. ThothCTL downloads each one, verifies its SHA-256, and writes it to `/usr/local/bin` if that is writable, otherwise to `~/.local/bin`. It never uses `sudo`. Set `THOTHCTL_BIN_DIR` to choose another directory, and add it to your `PATH`. Versions are pinned in ThothCTL, and `thothctl check environment` compares them with what you have installed. In a Kubernetes project that command lists the Kubernetes tools. Elsewhere it does not.

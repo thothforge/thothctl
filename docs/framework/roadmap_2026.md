@@ -1,6 +1,6 @@
 # ThothCTL Roadmap 2026
 
-**Last updated:** 2026-12-02 · **Baseline:** v0.34.0. Items marked *Unreleased* are in the working tree only.
+**Last updated:** 2026-12-02 · **Baseline:** v0.35.0. Items marked *Unreleased* are in the working tree only.
 
 This is the active planning document. It replaces the deprecated [FdI roadmap](roadmap_fdi.md).
 
@@ -46,14 +46,14 @@ The trend references reflect the author's reading of CNCF, NIST, Cloud Security 
 | CNCF platform engineering (platform maturity model, platform-as-product, golden paths) | Templates, Backstage, scaffolds, spaces | No platform metrics (DORA/SPACE, adoption, time-to-first-deploy). Add a `thothctl platform metrics` view and publish golden-path SLOs. | R5 |
 | OpenTofu | Used in the pipeline | Not using state encryption, early variable evaluation or provider `for_each`. | R1.9 |
 | Terraform ephemeral resources and write-only attributes | None | Add policies that flag secrets in state, and generate code using ephemeral resources and write-only attributes. | R1.9 |
-| Kubernetes-native control planes (Crossplane, kro, Argo CD / Flux GitOps) | None. AWS and Terraform only | Add a Crossplane/kro output target for `generate iac`, drift via GitOps reconciliation, and scan Compositions. **Biggest strategic gap.** | R1 |
+| Kubernetes-native control planes (Crossplane, kro, Argo CD / Flux GitOps) | Scanning of manifests, Helm, Kustomize, Crossplane, kro and GitOps objects (v0.35.0) | Add a Crossplane/kro output target for `generate iac`, drift via GitOps reconciliation, inventory and SBOM for images and charts. | R1 |
 | Supply chain (SLSA, in-toto, Sigstore, OCI-distributed modules) | SBOM only. Only the final PyPI release is signed | Sign and attest modules and change evidence. Verify module signatures on `init` and `inventory`. Cosign the policy bundle and pull it as an OCI artifact instead of a git URL. | R2, R4 |
 | NIST SSDF (SP 800-218), CSF 2.0, SP 800-53 / OSCAL | One SOC2 policy file. No NIST mapping | Map checks to controls and emit OSCAL assessment results. Add a compliance score. Tag each policy with control IDs. | R4 |
 | NIST AI RMF and SP 800-218A, CSA AI Controls Matrix, CSA MAESTRO for agentic threat modeling | Autonomy levels, safety guard, daily caps, Kiro sandbox | No audit log of agent actions, no agent identity, no evaluation or red-team tests, no model/prompt provenance. Add signed decision records and a MAESTRO-based threat model. | R3 |
 | MCP and agent protocols (A2A, AgentCore) | MCP server with 26 tools, AgentCore entrypoint | Origin/Host checks and optional bearer token are done. Needs tool-level authorization, rate limits and a gateway deployment guide. | R3 |
 | AWS re:Invent direction (agentic development, Kiro, AgentCore Policy and Evaluations, autonomous DevOps and security agents) | Kiro provider, Bedrock agents | Use Cedar-style policy for agent tool calls, add agent evaluation suites, and expose thothctl as a skill or power. | R3 |
 | FinOps (FOCUS), sustainability | Cost analysis for 14 AWS services, budget policy | Single cloud. Add FOCUS-format export, Azure/GCP pricing and carbon estimates. | R5 |
-| Policy engines | OPA/Conftest, Checkov, Trivy, KICS | Add Kyverno and Gatekeeper for the Kubernetes outputs, and Cedar for authorization. | R1, R3 |
+| Policy engines | OPA/Conftest, Checkov, Trivy, KICS, Kyverno (v0.35.0) | Add Gatekeeper if admission-time OPA is wanted, kubescape for compliance frameworks, and Cedar for authorization. | R1, R3 |
 | Multi-cloud | AWS only in practice | State this in the README now. Add a provider-neutral policy layer later. | R0, R5 |
 | Runtime and drift | Plan-time drift detection | No continuous reconciliation or event-driven drift (AWS Config, CloudTrail, GitOps controllers). The `.driftpolicy` rule that auto-accepts `aws_instance` tag drift is acceptable but needs an audit trail. | R6 |
 
@@ -73,7 +73,8 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 | Backstage login for templates | Unreleased | In progress locally, not committed. Needs tests before merge. |
 | SecObserve gate and product groups (v0.32 to v0.33) | Done | `--gate-source`, `--product-group`. |
 | Dynamic install of AI agent skills (`init env`) | Done | Installs skills from upstream repositories. R4.4 should cover verifying what it fetches. |
-| Org policy repo | Partial | HCL and CloudFormation. No Kubernetes policies. Not applicable to plan JSON (see R0.7). |
+| Org policy repo | Partial | HCL, CloudFormation and Kubernetes (Rego and Kyverno). Not applicable to plan JSON (see R0.7). |
+| Kubernetes scanning | Done (v0.35.0) | Detection, offline rendering, five default tools, policies K8S-001 to K8S-014. See the [R1 spec](specs/r1_kubernetes_support.md). |
 
 ### Delivered in v0.34.0
 
@@ -84,6 +85,8 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 - Policy repo: policies handle conftest's list-wrapped blocks, per-VPC flow logs, wider IAM and region coverage, 53 unit tests, `opa test` in CI, flat duplicates removed, credentials untracked.
 
 ## R1 Kubernetes and GitOps
+
+**Status:** R1.1 to R1.3 delivered in v0.35.0. Decisions: Kyverno included, kube-linter first and kubescape in phase two, policies in `org-iac-policies`, read-only cluster access approved for R1.5.
 
 **Goal:** a team that deploys with Helm, Kustomize, Crossplane, kro, Argo CD or Flux gets the same scan, inventory, policy, documentation and generation flow that a Terraform team has today.
 
@@ -104,15 +107,16 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 
 | ID | Item | Size | Exit criteria |
 |----|------|:----:|---------------|
-| R1.1 | **Project type detection** for `kubernetes`, `helm`, `kustomize`, `crossplane`, `kro`, `gitops`. Add to `init project` and to the routing already used for `hcl/` and `cloudformation/` policies. | S | `scan iac` picks the right policy directory with no flags on each sample project. |
-| R1.2 | **Kubernetes policies** in `org-iac-policies/*/policy/kubernetes/`: no privileged containers, `runAsNonRoot`, resource limits, no `:latest` image tags, no `hostPath`, NetworkPolicy present, no wildcard RBAC, Pod Security Standards "restricted". Same tests and CI as the HCL policies. Write them in Rego first. Add Kyverno equivalents for the admission side. | M | Each rule has a failing and a passing test. `opa test` and `kyverno test` run in CI. |
-| R1.3 | **Scanner routing**: `scan iac` runs Checkov, Trivy, KICS, OPA plus `kubeconform` (schema validation) and `kube-linter` or `kubescape` on Kubernetes projects. Helm and Kustomize are rendered first. | M | `thothctl scan iac` on a Helm chart produces the unified HTML report and SARIF. Rendering failure is reported as a failure, not skipped. |
+| R1.1 | ✅ **Project type detection** for `kubernetes`, `helm`, `kustomize`, `crossplane`, `kro`, `gitops`. Add to `init project` and to the routing already used for `hcl/` and `cloudformation/` policies. | S | `scan iac` picks the right policy directory with no flags on each sample project. |
+| R1.2 | ✅ **Kubernetes policies** in `org-iac-policies/shared/policy/kubernetes/`: no privileged containers, `runAsNonRoot`, resource limits, no `:latest` image tags, no `hostPath`, NetworkPolicy present, no wildcard RBAC, Pod Security Standards "restricted". Same tests and CI as the HCL policies. Write them in Rego first. Add Kyverno equivalents for the admission side. | M | Each rule has a failing and a passing test. `opa test` and `kyverno test` run in CI. |
+| R1.3 | ✅ **Scanner routing**: `scan iac` runs Checkov, Trivy, KICS, OPA plus `kubeconform` (schema validation) and `kube-linter` or `kubescape` on Kubernetes projects. Helm and Kustomize are rendered first. | M | `thothctl scan iac` on a Helm chart produces the unified HTML report and SARIF. Rendering failure is reported as a failure, not skipped. |
 | R1.4 | **Inventory and SBOM** for Kubernetes: container images (tag and digest), Helm chart and dependency versions, CRDs and API versions. Flag deprecated or removed APIs. Feed the CycloneDX SBOM and the three publishers. | M | SBOM lists every image in a rendered chart. Unpinned (tag-only) images are reported. |
 | R1.5 | **Change summary and blast radius** for Kubernetes: render, then server-side diff (`kubectl diff --server-side`) with a read-only kubeconfig, or `flux diff` / `argocd app diff` when a controller is in use. Classify by kind (Namespace, CRD, RBAC, workload) and by whether data is at risk (PVC, StatefulSet). | L | A PR comment shows added, changed and removed objects with risk classes, using the same format as the Terraform summary. |
 | R1.6 | **`generate iac` Kubernetes targets**: `--format helm`, `kustomize`, `crossplane`, `kro`. Validate output with `kubeconform` and the R1.2 policies inside the self-correction loop. Keep scaffold-driven composition. | L | Intent "EKS workload with ALB, IRSA and a Postgres claim" renders valid manifests that pass R1.2 with no manual edits. |
 | R1.7 | **`document iac`** for charts, Compositions and RGDs: dependency graph (Mermaid), values reference, image table. | M | A chart README is generated and re-runs keep hand-written sections. |
 | R1.8 | **GitOps mode** for the workflow engine: thothctl runs in the pull request, writes evidence (R2) and status checks, and never touches the cluster. Provide Argo CD and Flux examples in `thoth-cicd-pipelines` (`k8s-pipeline.yml`). | M | Reusable workflow runs render, scan, diff and evidence on a PR. Merge triggers the controller, not thothctl. |
 | R1.9 | **Terraform and OpenTofu currency**: policies that flag secrets in state, generation that uses ephemeral resources and write-only attributes, optional OpenTofu state encryption in scaffolds. | M | New policies with tests. Scaffolds pass with `tofu` and `terraform`. |
+| R1.10 | **kubescape** as a second Kubernetes linter (NSA, CIS and other frameworks): scanner, parser, tool pack entry, fixtures. Phase two. | S | Runs beside kube-linter. Results appear in the same report. |
 
 ### Order of delivery
 

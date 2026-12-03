@@ -85,6 +85,11 @@ ThothCTL automatically tracks scan results in `~/.thothcf/scan_history.db` (SQLi
 | **KICS** | Static analysis via Docker | Docker |
 | **Terraform-compliance** | BDD-style compliance testing against tfplan.json | `terraform-compliance` (pip) |
 | **OPA/Conftest** | Custom policy evaluation with Rego | `conftest` and/or `opa` binary |
+| **kubeconform** | Kubernetes schema validation | `kubeconform` |
+| **kube-linter** | Kubernetes best-practice lint | `kube-linter` |
+| **Kyverno** | Kubernetes policies (CEL `ValidatingPolicy`) | `kyverno` CLI 1.20+ |
+
+Kubernetes projects (manifests, Helm, Kustomize, Crossplane, kro, GitOps) are detected automatically. See [Kubernetes scanning](scan_iac.md#kubernetes).
 
 Each tool has its own strengths. Combine built-in rule scanners (Checkov, Trivy) with custom policy tools (OPA, Terraform-compliance) for comprehensive coverage.
 

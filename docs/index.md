@@ -14,7 +14,7 @@ hide:
 
     ---
 
-    5 integrated scanners (Checkov, Trivy, KICS, OPA, TF-compliance) with unified reports and enforcement.
+    Integrated scanners (Checkov, Trivy, KICS, OPA, TF-compliance, kubeconform, kube-linter, Kyverno) for Terraform, CloudFormation, CDK and Kubernetes, with unified reports and enforcement.
 
     [:octicons-arrow-right-24: Scan your code](framework/commands/scan/scan_overview.md)
 

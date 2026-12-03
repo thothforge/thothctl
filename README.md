@@ -71,7 +71,8 @@ thothctl scan iac -t checkov -t trivy -t kics -t opa -t terraform-compliance --e
 thothctl scan iac -t checkov -t trivy --publish-to defectdojo
 ```
 
-- **5 integrated tools**: Checkov, Trivy, KICS, OPA/Conftest, Terraform-compliance
+- **8 integrated tools**: Checkov, Trivy, KICS, OPA/Conftest, Terraform-compliance, plus kubeconform, kube-linter and Kyverno for Kubernetes
+- **Kubernetes**: manifests, Helm charts, Kustomize overlays, Crossplane, kro and Argo CD/Flux objects are detected and scanned (`thothctl scan iac`). Charts and overlays are rendered offline first. Install the tools with `thothctl init env --project-type kubernetes`
 - **Unified HTML reports** with severity badges, per-stack breakdown
 - **Non-compliance findings table** on enforcement failure
 - **SARIF output** for GitHub Code Scanning integration

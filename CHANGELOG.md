@@ -5,6 +5,42 @@ All notable changes to ThothCTL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-03
+
+### Added
+
+- **Kubernetes scanning** in `thothctl scan iac`. Manifests, Helm charts, Kustomize overlays,
+  Crossplane, kro and Argo CD/Flux objects are detected from file contents and scanned with
+  Checkov, kubeconform, kube-linter, Kyverno and OPA/Conftest (Trivy with `-t trivy`).
+  Helm charts and Kustomize overlays are rendered offline first, and every tool scans the same
+  rendered manifests. Findings point to the chart template or overlay, not to a temporary file.
+  New options: `--project-type`, `--values`, `--kube-version`, `--allow-remote-bases`, and a
+  `[kubernetes]` section in `.thothcf.toml`.
+- **Kubernetes policies** `K8S-001` to `K8S-014` in the policy repository, as Rego and as Kyverno
+  `ValidatingPolicy` (CEL). Kyverno 1.20 removed legacy `ClusterPolicy`, so the CEL type is used.
+- **`init env --project-type kubernetes`** (also `helm`, `kustomize`) installs `helm`,
+  `kustomize`, `kubectl`, `kubeconform`, `kube-linter` and `kyverno`. Each is downloaded,
+  verified against its SHA-256 and installed without `sudo`. `check environment` lists them in
+  Kubernetes projects only.
+- MCP `thothctl_scan_iac` accepts `project_type` and `values`, and validates `tools`.
+- A GitHub Actions workflow that runs the test suite with the real Kubernetes tools.
+
+### Fixed
+
+- **A Kubernetes project was reported as clean.** A manifest with a privileged container
+  produced "No security issues detected" and exit 0, because detection fell back to Terraform,
+  found no stacks and read the empty result as a pass.
+- A scan that finds nothing to scan now reports `Nothing to scan` (status `NO_TARGETS`)
+  instead of a pass. A Terraform or CloudFormation project with no stacks or templates reports
+  `NO_TARGETS` for Checkov. These do not fail `--enforcement hard`. A failed render does.
+
+### Changed
+
+- The default for `scan iac -t` is chosen per project: `checkov` for Terraform, CloudFormation
+  and CDK, and the Kubernetes tool set for Kubernetes projects.
+- The environment allow-list used for the Kiro sandbox moved to `utils/safe_env.py` and is
+  shared with the Kubernetes renderer.
+
 ## [0.34.0] - 2026-12-02
 
 ### Changed

@@ -217,3 +217,7 @@ chmod +x $(which terraform)
 - [Quick Start Guide](../../../quick_start.md): Getting started with ThothCTL
 - [Installation Guide](../../../installation/windows_installation.md): Platform-specific installation
 - [Troubleshooting](../../../troubleshooting/troubleshooting.md): Common environment issues and solutions
+
+## Kubernetes tools
+
+In a project that contains Kubernetes files (manifests, a Helm chart or a Kustomize overlay), the table also lists `helm`, `kustomize`, `kubectl`, `kubeconform`, `kube-linter` and `kyverno`. They are hidden elsewhere so Terraform users see no extra rows. Install them with `thothctl init env --project-type kubernetes`.

@@ -1,6 +1,6 @@
 # IaC Scanning
 
-The `thothctl scan iac` command provides comprehensive security scanning for Infrastructure as Code (IaC) resources. It integrates with multiple industry-standard security scanning tools to identify vulnerabilities, misconfigurations, and compliance issues in your Terraform or OpenTofu code.
+The `thothctl scan iac` command provides comprehensive security scanning for Infrastructure as Code (IaC) resources. It integrates with multiple industry-standard security scanning tools to identify vulnerabilities, misconfigurations, and compliance issues in your Terraform, OpenTofu, CloudFormation, CDK and [Kubernetes](#kubernetes) (manifests, Helm, Kustomize, Crossplane, kro, GitOps) code.
 
 ## Command Syntax
 
@@ -12,7 +12,11 @@ thothctl scan iac [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `-t, --tools [checkov\|trivy\\|kics\|terraform-compliance\|opa]` | Specify which security scanning tools to use |
+| `-t, --tools [checkov\|trivy\|kics\|terraform-compliance\|opa\|kubeconform\|kube-linter\|kyverno]` | Specify which security scanning tools to use. Default: `checkov`, or the Kubernetes set for Kubernetes projects |
+| `--project-type [auto\|terraform\|cloudformation\|cdk\|kubernetes\|helm\|kustomize\|crossplane\|kro\|gitops]` | Project family to scan (default: `auto`) |
+| `--values PATH` | Helm values file used to render charts. Repeatable, later files override |
+| `--kube-version TEXT` | Kubernetes version for rendering and schema validation, for example `1.31` |
+| `--allow-remote-bases` | Allow Kustomize to fetch remote bases while rendering (network access) |
 | `--reports-dir PATH` | Directory to store scan reports (default: `Reports`) |
 | `-p, --project-name TEXT` | Name of the project being scanned |
 | `-o, --options TEXT` | Additional options for scanning tools (key=value,key2=value2) |
@@ -370,6 +374,112 @@ thothctl scan iac -t opa -o "policy_dir=networking"
 | Requires plan | No | Yes |
 | Best for | Static policy checks (encryption, tags, naming) | Change analysis (blast radius, IAM, deletions) |
 | Tool required | `conftest` | `opa` |
+
+## Kubernetes
+
+`scan iac` detects Kubernetes-family projects from file contents and scans them with the same enforcement, reports and publishing as Terraform.
+
+### What is detected
+
+| Type | Signal |
+|------|--------|
+| `kubernetes` | YAML with top-level `apiVersion` and `kind` |
+| `helm` | `Chart.yaml` |
+| `kustomize` | `kustomization.yaml`, `kustomization.yml` or `Kustomization` |
+| `crossplane` | `apiVersion` in `apiextensions.crossplane.io/*` or `pkg.crossplane.io/*` |
+| `kro` | `apiVersion` in `kro.run/*` |
+| `gitops` | Argo CD (`argoproj.io/*`) or Flux (`*.toolkit.fluxcd.io/*`) objects |
+
+Values files, Helm templates, CloudFormation templates, CI workflows and other YAML are not treated as Kubernetes manifests. A repository can hold Terraform and Kubernetes: both are scanned, and results for the same tool are kept apart (`checkov` and `checkov@kubernetes`). Use `--project-type` to scan one family only.
+
+### Tools
+
+Without `-t`, a Kubernetes project runs `checkov`, `kubeconform`, `kube-linter`, `kyverno` and `opa`. Add `trivy` with `-t trivy`. Tools from the default set that are not installed are reported as `SKIPPED`. A tool you name with `-t` that is not installed is a `FAIL`.
+
+| Tool | What it checks | Needs |
+|------|----------------|-------|
+| `checkov` | Built-in Kubernetes checks | `thothctl[scan]` |
+| `kubeconform` | Schema validation. Custom resources without a schema are counted as skipped | `kubeconform`, network access for schemas |
+| `kube-linter` | Best-practice lint | `kube-linter` |
+| `kyverno` | Kyverno `ValidatingPolicy` rules from `shared/policy/kubernetes/kyverno/` | `kyverno` CLI 1.20 or newer |
+| `opa` | Rego rules from `shared/policy/kubernetes/` through Conftest | `conftest` |
+| `trivy` | Misconfigurations | `trivy` |
+
+Install them with `thothctl init env --project-type kubernetes`.
+
+### Helm and Kustomize
+
+Charts and overlays are rendered once, and every tool scans the same rendered manifests.
+
+```bash
+thothctl scan iac --values values/common.yaml --values values/prod.yaml
+```
+
+- `--values` is repeatable. Later files override earlier ones. A chart that needs values and gets none fails with a hint.
+- Rendered output is saved to `Reports/kubernetes/rendered/<name>/manifests.yaml` with a `manifests.sha256`.
+- Only Kustomize overlays are rendered. Bases that an overlay references are not rendered on their own.
+- Findings on rendered output point to the chart template (from Helm's `# Source:` comment) or to the overlay directory. Line numbers are not available for rendered output.
+
+The repository under scan is not trusted, so rendering is restricted:
+
+| Risk | Control |
+|------|---------|
+| Network access | Off. Chart dependencies must be vendored in `charts/` (run `helm dependency build` and commit). Kustomize remote bases are refused unless you pass `--allow-remote-bases` |
+| Code execution | Kustomize plugins, exec functions and Helm post-renderers are never enabled |
+| Credentials | The renderer gets a minimal environment. `AWS_*`, CI tokens and similar are not passed |
+| Resources | 60 second timeout and 50 MB output limit per render |
+
+`--allow-remote-bases` can only be given on the command line. A `.thothcf.toml` in the repository cannot enable it.
+
+### Policies
+
+Rego and Kyverno policies live in the policy repository under `shared/policy/kubernetes/`. Point to it with `THOTH_ORG_POLICY` or `--policy-dir`. Only the `kubernetes/` directory is loaded, never its parent, so rules for other formats cannot misfire on Kubernetes input.
+
+The initial rules (`K8S-001` to `K8S-014`) cover Pod Security Standards (baseline and restricted), resource limits, image tags, RBAC wildcards and `cluster-admin` bindings. Rules marked as warnings (`K8S-010`, `K8S-011`, `K8S-014`) are reported but do not fail the gate. See [Policy as Code](../../policy_as_code.md#kubernetes-policies).
+
+### Configuration
+
+```toml
+# .thothcf.toml
+[kubernetes]
+kube_version = "1.31"            # rendering and schema validation
+namespace = "default"            # Helm release namespace
+release_name = "release"
+values = ["values/common.yaml", "values/prod.yaml"]   # must be inside the project
+schema_locations = ["https://example.com/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"]
+```
+
+### Results
+
+| Status | Meaning | Gate with `--enforcement hard` |
+|--------|---------|-------------------------------|
+| `COMPLETE` | The tool ran | Fails on failed or error counts |
+| `FAIL` | The tool or the render failed | Fails |
+| `SKIPPED` | A default tool is not installed | Does not fail. Shown as a warning |
+| `NO_TARGETS` | Nothing to scan for this tool | Does not fail. Shown as `Nothing to scan` |
+
+An empty or skipped result is never shown as a pass. If every tool reports `NO_TARGETS` or `SKIPPED`, the summary says `Nothing to scan`.
+
+```bash
+# Scan manifests, charts and overlays under the current directory
+thothctl scan iac
+
+# One tool, fail the pipeline on findings
+thothctl scan iac -t kube-linter --enforcement hard
+
+# A chart with environment values, Kubernetes 1.31 schemas
+thothctl scan iac --project-type helm --values values/prod.yaml --kube-version 1.31
+
+# Organization policies
+THOTH_ORG_POLICY=https://github.com/acme/org-iac-policies.git thothctl scan iac -t opa -t kyverno
+```
+
+### Limits
+
+- Custom resources are validated only when a schema is available. Skipped counts are shown.
+- `kubeconform` downloads schemas by default, so it needs network access or a local `schema_locations` mirror.
+- Kyverno policies use the CEL-based `policies.kyverno.io/v1` `ValidatingPolicy`. Kyverno 1.20 no longer runs legacy `kyverno.io/v1` `ClusterPolicy`.
+- Cluster access is not used yet. Diff and drift against a live cluster are planned (roadmap R1.5).
 
 ## Enforcement Mode
 
