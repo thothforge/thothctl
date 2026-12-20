@@ -2,7 +2,7 @@
 
 ![ThothCTL MCP](./img/framework/thothfr.png)
 
-ThothCTL supports the Model Context Protocol (MCP), allowing AI assistants like Kiro and Claude to interact with ThothCTL functionality directly. This integration enhances developer productivity by enabling natural language interactions with your Internal Developer Platform.
+ThothCTL supports the Model Context Protocol (MCP), allowing AI assistants like Kiro, OpenCode and Claude to interact with ThothCTL functionality directly. This integration enhances developer productivity by enabling natural language interactions with your Internal Developer Platform.
 
 ## What is MCP?
 
@@ -56,6 +56,42 @@ Once registered, you can interact with ThothCTL through Kiro CLI using natural l
 ```bash
 kiro-cli chat "List all ThothCTL projects using the MCP integration"
 ```
+
+### Registering with OpenCode
+
+[OpenCode](https://opencode.ai) reads MCP servers from the `mcp` key of
+`opencode.json` (not `mcpServers`), and a local server's `command` is a single
+array. Register ThothCTL with:
+
+```bash
+thothctl mcp register --client opencode                    # ~/.config/opencode/opencode.json
+thothctl mcp register --client opencode --scope workspace  # ./opencode.json
+```
+
+This writes the following entry, preserving your other settings:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "thothctl": {
+      "type": "local",
+      "command": ["thothctl", "mcp", "server", "--stdio"],
+      "enabled": true
+    }
+  }
+}
+```
+
+Verify and use it:
+
+```bash
+opencode mcp list
+opencode run "List all ThothCTL projects"
+```
+
+If your config is `opencode.jsonc` (comments allowed), `register` prints the
+entry for you to paste instead of rewriting the file.
 
 ### Checking Server Status
 

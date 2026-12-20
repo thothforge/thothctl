@@ -1,6 +1,6 @@
 # MCP Command
 
-Use this command to manage the Model Context Protocol (MCP) server for ThothCTL, which allows AI assistants like Kiro and Claude to interact with ThothCTL functionality.
+Use this command to manage the Model Context Protocol (MCP) server for ThothCTL, which allows AI assistants like Kiro, OpenCode and Claude to interact with ThothCTL functionality.
 
 ```bash
 thothctl mcp --help
@@ -81,8 +81,12 @@ Usage: thothctl mcp register [OPTIONS]
   Register the MCP server with your AI assistant.
 
 Options:
-  --port INTEGER  Port where the MCP server is running (default: 8080)
-  --help         Show this message and exit.
+  -p, --port INTEGER         Port for HTTP mode (default: 8080)
+  -n, --name TEXT            Name to register the server as (default: thothctl)
+  --force                    Overwrite an existing entry without asking
+  --scope [workspace|global] Configuration scope (default: global)
+  --client [kiro|opencode]   AI assistant to register with (default: kiro)
+  --help                     Show this message and exit.
 ```
 
 ### Example Usage
@@ -104,6 +108,42 @@ Register the MCP server running on a custom port:
 ```bash
 thothctl mcp register --port 9090
 ```
+
+### Registering with OpenCode
+
+[OpenCode](https://opencode.ai) reads MCP servers from the `mcp` key of
+`opencode.json` (not `mcpServers`), and a local server's `command` is a single
+array. Register ThothCTL with:
+
+```bash
+thothctl mcp register --client opencode                    # ~/.config/opencode/opencode.json
+thothctl mcp register --client opencode --scope workspace  # ./opencode.json
+```
+
+This writes the following entry, preserving your other settings:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "thothctl": {
+      "type": "local",
+      "command": ["thothctl", "mcp", "server", "--stdio"],
+      "enabled": true
+    }
+  }
+}
+```
+
+Verify and use it:
+
+```bash
+opencode mcp list
+opencode run "List all ThothCTL projects"
+```
+
+If your config is `opencode.jsonc` (comments allowed), `register` prints the
+entry for you to paste instead of rewriting the file.
 
 ## ThothCTL MCP Status Command
 

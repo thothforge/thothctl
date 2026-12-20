@@ -5,6 +5,14 @@ All notable changes to ThothCTL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **OpenCode MCP integration.** `thothctl mcp register --client opencode` writes the `mcp`
+  entry to `~/.config/opencode/opencode.json` (or `./opencode.json` with `--scope workspace`),
+  keeping existing settings. `opencode.jsonc` files are not rewritten; the entry is printed instead.
+
 ## [0.35.0] - 2026-12-03
 
 ### Added

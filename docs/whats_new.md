@@ -1,5 +1,17 @@
 # What's New
 
+## Unreleased — OpenCode MCP Integration
+
+!!! success "Register ThothCTL with OpenCode"
+    ```bash
+    thothctl mcp register --client opencode
+    opencode mcp list
+    ```
+
+See [Registering with OpenCode](mcp.md#registering-with-opencode).
+
+---
+
 ## v0.35.0 — Kubernetes Scanning (December 2026)
 
 ### Highlights
