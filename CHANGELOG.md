@@ -5,6 +5,14 @@ All notable changes to ThothCTL are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.1] - 2026-12-20
+
+### Fixed
+
+- `thothctl inventory --help` printed two `Error importing module ... check` errors. The stale
+  `inventory/commands/check.py` (an old copy of `inventory iac`) did not implement `_execute`
+  and could not be loaded. It is removed. Use `thothctl inventory iac`.
+
 ## [0.36.0] - 2026-12-20
 
 ### Added
