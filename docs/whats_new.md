@@ -1,6 +1,6 @@
 # What's New
 
-## Unreleased — OpenCode MCP Integration
+## v0.36.0 — OpenCode MCP Integration (December 2026)
 
 !!! success "Register ThothCTL with OpenCode"
     ```bash
