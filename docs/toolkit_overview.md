@@ -383,7 +383,7 @@ kiro-cli chat --agent thoth
 }}}%%
 graph LR
     subgraph install["<b>Install</b>"]
-        A["pip install "thothctl[scan]""]
+        A["pip install #quot;thothctl[scan]#quot;"]
     end
     subgraph develop["<b>Develop</b>"]
         B["thothctl init project"]
