@@ -284,3 +284,7 @@ mkdocs-upgraded.yml
 
 # Shell scripts (unless explicitly needed)
 upgrade-docs.sh
+
+# Local scratch and IDE terminal history
+/tmp/
+/C:*
