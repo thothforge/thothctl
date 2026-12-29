@@ -1,6 +1,8 @@
 # ThothCTL Roadmap 2026
 
-**Last updated:** 2026-12-02 · **Baseline:** v0.35.0. Items marked *Unreleased* are in the working tree only.
+**Last updated:** 2026-12-27 · **Baseline:** v0.35.0. Items marked *Unreleased* are in the working tree only.
+
+**Action list:** see [TODO_2027.md](TODO_2027.md) — the prioritized task list derived from this roadmap and the 2026-12-27 trend review.
 
 This is the active planning document. It replaces the deprecated [FdI roadmap](roadmap_fdi.md).
 
@@ -33,7 +35,9 @@ Three rules shape every item below:
 | 4 | [R4 Supply chain and compliance](#r4-supply-chain-and-compliance) | SLSA, Sigstore, NIST and OSCAL evidence for customers and auditors. |
 | 5 | [R5 Platform metrics and FinOps](#r5-platform-metrics-and-finops) | Shows whether golden paths work. FOCUS export for cost. |
 | 6 | [R6 Continuous drift and runtime](#r6-continuous-drift-and-runtime) | Moves drift from plan-time to event-driven. |
-| 0 | [R0 Hardening backlog](#r0-hardening-backlog) | Runs in parallel. Small items from the December 2026 review. |
+| 7 | [R7 AI regulation and compliance output](#r7-ai-regulation-and-compliance-output) | EU AI Act enforcement (Aug 2026) and ISO/IEC 42001 make agent provenance and audit trails a requirement, not a feature. |
+| 8 | [R8 Developer experience platform](#r8-developer-experience-platform) | Unified audit, simulation, plugins, IDE and web surfaces. A platform tool is expected to go beyond the CLI. |
+| 0 | [R0 Hardening backlog](#r0-hardening-backlog) | Runs in parallel. Small items from the December 2026 review. R0.6 is a P0 security item. |
 
 Effort sizes: **S** under a week, **M** one to three weeks, **L** more than three weeks.
 
@@ -56,6 +60,10 @@ The trend references reflect the author's reading of CNCF, NIST, Cloud Security 
 | Policy engines | OPA/Conftest, Checkov, Trivy, KICS, Kyverno (v0.35.0) | Add Gatekeeper if admission-time OPA is wanted, kubescape for compliance frameworks, and Cedar for authorization. | R1, R3 |
 | Multi-cloud | AWS only in practice | State this in the README now. Add a provider-neutral policy layer later. | R0, R5 |
 | Runtime and drift | Plan-time drift detection | No continuous reconciliation or event-driven drift (AWS Config, CloudTrail, GitOps controllers). The `.driftpolicy` rule that auto-accepts `aws_instance` tag drift is acceptable but needs an audit trail. | R6 |
+| EU AI Act (in force from Aug 2026), ISO/IEC 42001 | Autonomy levels, safety guard, `ai_decision_config.yaml` | No model/prompt provenance in decision records, no human-oversight evidence, no AI-governance compliance output. Extend signed decision records (R3.5) and add a `compliance ai` report. | R3, R7 |
+| Agent interop (A2A protocol, MCP registries) | MCP server with 26 tools, AgentCore entrypoint | No A2A exposure, no registry listing, no per-tool authorization policy language (Cedar). | R3.7, R7 |
+| Vulnerability exchange (CycloneDX VEX) | SBOM plus three publishers | No VEX statements (affected / not-affected / fixed) from scan findings. | R4.10 |
+| IDE / developer experience (AI IDEs, inline feedback, plugin ecosystems) | CLI, MCP, skills | No IDE extension, LSP, plugin system or web dashboard. | R8 |
 
 ## 4. Current state
 
@@ -117,6 +125,9 @@ Status values: **Done** (released), **Unreleased** (in the working tree), **Part
 | R1.8 | **GitOps mode** for the workflow engine: thothctl runs in the pull request, writes evidence (R2) and status checks, and never touches the cluster. Provide Argo CD and Flux examples in `thoth-cicd-pipelines` (`k8s-pipeline.yml`). | M | Reusable workflow runs render, scan, diff and evidence on a PR. Merge triggers the controller, not thothctl. |
 | R1.9 | **Terraform and OpenTofu currency**: policies that flag secrets in state, generation that uses ephemeral resources and write-only attributes, optional OpenTofu state encryption in scaffolds. | M | New policies with tests. Scaffolds pass with `tofu` and `terraform`. |
 | R1.10 | **kubescape** as a second Kubernetes linter (NSA, CIS and other frameworks): scanner, parser, tool pack entry, fixtures. Phase two. | S | Runs beside kube-linter. Results appear in the same report. |
+| R1.11 | **`thothctl gitops status`**: first-class command that reads Argo CD or Flux sync status and lists out-of-sync resources with the same severity model as drift. | M | Needs R1.5; feeds R6.3. |
+| R1.12 | **Ephemeral environment scaffolds**: `generate iac --ephemeral` for preview/staging environments with TTL, owner and cost cap. 2027 trend: per-PR preview environments. | L | Research in H1 2027, ship H2. |
+| R1.13 | **Snyk IaC optional scanner**: `snyk.py` adapter in `services/scan/scanners/`, routed for HCL, CloudFormation and Kubernetes; `--json` + SARIF into the existing report path; `SNYK_TOKEN` via space credentials; off by default; quota-exceeded reported as skipped, never as pass. Free tier: 300 IaC tests/month; Team plan (1,000/mo) needed for org-wide CI. | M | `init env` already has `install_snyk()`. Needs network egress — unlike Checkov/KICS it is a hosted service; document that. |
 
 ### Order of delivery
 
@@ -194,6 +205,8 @@ A JSON document in [in-toto Statement](https://in-toto.io/) shape, so it can be 
 | R3.9 | **Threat model** using CSA MAESTRO layers for the agent system. Map mitigations to R3.x items. Review each release. | Not started | S |
 | R3.10 | **Container image for untrusted repos**: image with `kiro-cli`, no home directory secrets, read-only root, network egress limited to the model endpoint. Document as the recommended way to scan third-party code. | Not started | M |
 | R3.11 | Expose thothctl as a Kiro skill/power and keep the skill's tool list in sync with MCP tools (generated, not hand-copied). | Not started | S |
+| R3.12 | **Agent attestation**: `thothctl agent attest` signs the binding between an agent run (identity, level, input digests, outputs) and its evidence (Sigstore or KMS); usable in PR comments and audits. | Not started | M | Needs R3.4, R3.5. |
+| R3.13 | **MCP server hardening defaults**: non-colliding default port (not 8080), TLS warning in `--host 0.0.0.0` docs, per-tool latency and error counters exposed by `mcp status`. | Not started | S | |
 
 ## R4 Supply chain and compliance
 
@@ -208,6 +221,7 @@ A JSON document in [in-toto Statement](https://in-toto.io/) shape, so it can be 
 | R4.7 | **Compliance score** per project and per framework, from check results. | S | Shown in the dashboard and PR comments. |
 | R4.8 | **OSCAL output**: assessment results from scan runs, and a component definition describing the policy bundle. | M | Validate against the NIST OSCAL schema in CI. |
 | R4.9 | Workflow hardening for `thoth-cicd-pipelines`: pin actions by SHA, default `pipelines_ref` to a tag, stop writing long-lived credentials to disk where a credential process works. | S | |
+| R4.10 | **VEX export**: CycloneDX VEX statements (affected / not-affected / fixed) generated from scan findings, emitted to the three existing publishers alongside the SBOM. | M | |
 
 ## R5 Platform metrics and FinOps
 
@@ -219,6 +233,8 @@ A JSON document in [in-toto Statement](https://in-toto.io/) shape, so it can be 
 | R5.4 | Azure and GCP pricing for cost analysis, Kubernetes cost (requests and limits to cost estimate). | L | Do after Kubernetes inventory exists. |
 | R5.5 | Carbon estimate per change using region and instance data. | M | Report as an estimate with its method. |
 | R5.6 | State clearly in the README that cost, drift and blast radius are AWS-only today, until R5.4 and R6 ship. | S | Also in R0. |
+| R5.7 | **Cost anomaly detection**: flag a PR when the estimated cost delta exceeds a configurable threshold (`.thothcf.toml`); comment in the PR and gate in the pipeline. | S | High value, low effort. |
+| R5.8 | **Agent quality metrics**: decision approve rate, false-positive rate, remediation success rate, eval score trend; surfaced in the dashboard. | M | Needs R3.8. |
 
 ## R6 Continuous drift and runtime
 
@@ -228,6 +244,31 @@ A JSON document in [in-toto Statement](https://in-toto.io/) shape, so it can be 
 | R6.2 | Event-driven drift for AWS: consume AWS Config and CloudTrail events, run the targeted check, report to the dashboard and PR. | L | |
 | R6.3 | GitOps drift for Kubernetes: read sync status from Argo CD or Flux and classify out-of-sync resources with the same severity model. | M | Needs R1.5. |
 | R6.4 | Scheduled mode for the workflow engine so drift runs outside a pull request. | M | |
+
+## R7 AI regulation and compliance output
+
+**Context:** EU AI Act enforcement begins August 2026; ISO/IEC 42001 (AI management systems) is being adopted by enterprises. An organization deploying AI-generated or AI-reviewed IaC must be able to demonstrate model provenance, human oversight, and an auditable decision trail. R3 provides the records; R7 turns them into compliance output.
+
+| ID | Item | Size | Notes |
+|----|------|:----:|-------|
+| R7.1 | **`thothctl compliance ai`**: emit an ISO/IEC 42001 / EU AI Act assessment record from agent runs, built on R3.4 audit log and R3.5 signed decision records. | M | Needs R3.4, R3.5. |
+| R7.2 | **AI governance control IDs**: extend the R4.6 policy metadata convention with ISO/IEC 42001 clause and EU AI Act article mappings for agent policies. | S | Extends R4.6. |
+| R7.3 | **Model/prompt provenance standard**: every decision record and OTel span carries model id, prompt hash, provider, token counts (aligned with OTel `gen_ai` span attributes). | S | Extends R3.5 and the existing OpenTelemetry integration. |
+| R7.4 | **A2A exposure**: expose the review and decision agents as an A2A-compliant agent so a platform-level orchestrator can discover and invoke them. | L | Research in H1 2027; ship in H2 if the protocol stabilizes. |
+| R7.5 | **MCP registry listing**: publish the thothctl MCP server with a security review (tool list, auth model, scopes, known limitations). | S | |
+
+## R8 Developer experience platform
+
+| ID | Item | Size | Notes |
+|----|------|:----:|-------|
+| R8.1 | **Unified audit**: `thothctl audit` runs scan + inventory + cost + blast radius + drift and produces a single evidence bundle (JSON + HTML) bound to the commit and policy refs. | M | Reuses R2 evidence schema. |
+| R8.2 | **`thothctl simulate`**: dry-run of the full workflow (plan → scan → review → decide) without cloud credentials. | M | |
+| R8.3 | **`config explain`**: print the effective configuration after the global → space → project → env merge, with the source of each value. | S | |
+| R8.4 | **`thothctl explain`**: `explain --finding <id>` — why a check exists, the risk, and the remediation, deterministic output with a doc link. | S | |
+| R8.5 | **Plugin system**: an interface for custom scanners, policy engines and cost calculators (Python packages with a manifest), plus `thothctl plugin list/install`. | L | Research in H2 2027; wait for at least two real use cases. |
+| R8.6 | **Web dashboard**: compliance score, agent activity timeline, cost and carbon trends, DORA/SPACE metrics, policy violation history. | L | Extends the existing dashboard service. |
+| R8.7 | **IDE extensions** (VS Code first, then JetBrains): inline policy violations, cost estimates, and agent suggestions. | L | Research in H2 2027. |
+| R8.8 | **LSP for configuration and policy**: completions, hover docs and diagnostics for `.thothcf.toml`, Rego and Kyverno files. | M | |
 
 ## R0 Hardening backlog
 
@@ -240,14 +281,37 @@ Small items from the review. They run in parallel with the phases.
 | R0.3 | Remove the dead `mcp/server.py` (the live server is `services/mcp/simple_http_server.py`) | Open |
 | R0.4 | Add tests for the Backstage login flow before merging it | Open |
 | R0.5 | `tox.ini` runs `test/`, the directory is `tests/` | Open |
-| R0.6 | Rotate the VCS token whose encrypted file was committed to `org-iac-policies`, and decide whether to purge git history | Open, needs the owner |
+| R0.6 | Rotate the VCS token whose encrypted file was committed to `org-iac-policies`, and decide whether to purge git history | Open, needs the owner | Git history purged and pushed (2026-12-26). **Token revocation still open** — see TODO_2027.md. |
 | R0.7 | OPA gate in the pipeline reads `tfplan.json` with policies written for `input.resource`. Add plan-JSON policies, or point the gate at source | Open. Not yet confirmed end to end |
 | R0.8 | Tagging policy now fires. Review which resource types should be exempt per organization | Open |
 | R0.9 | Run `regal lint` on the rewritten policies (not run during the rewrite) | Open |
 | R0.10 | README: state AWS-only scope for cost, drift and blast radius | Open |
 | R0.11 | `pre-commit` and `junit2html` stay in core dependencies. Confirm they are needed there | Open |
 
-## 5. Measuring progress
+## 5. 2027 H1 priority ranking
+
+From the 2026-12-27 trend review. P0 means do it now, before any roadmap phase work.
+
+| Priority | Item | Why |
+|:--------:|------|-----|
+| **P0** | R0.6 — rotate the committed VCS token | Security incident; do it this week. |
+| **P0** | R3.4 — agent audit log | Table stakes for enterprise deployment; EU AI Act requires an auditable agent trail. |
+| **P1** | R3.5 — signed decision records | Non-repudiable AI decisions; feeds R7.1. |
+| **P1** | R3.6 — agent identity | Required before autonomy level 3/4 in shared environments. |
+| **P1** | R5.4 — Azure/GCP pricing + Kubernetes cost | AWS-only cost is a competitive blocker. |
+| **P1** | R4.1 — SLSA provenance + SBOM per release | Supply-chain trust. |
+| **P1** | R5.1 — DORA/SPACE platform metrics | Platform engineering expectation. |
+| **P2** | R1.6 — Crossplane/kro generation targets | Kubernetes-native control plane trend. |
+| **P2** | R3.7 — Cedar tool-level authorization | Clean agent authorization language. |
+| **P2** | R3.8 — agent evaluation suite | Quality assurance for AI agents. |
+| **P2** | R7.1 — AI compliance report output | Regulatory readiness. |
+| **P2** | R5.7 — cost anomaly detection in PRs | High value, low effort. |
+| **P3** | R8.7 — IDE extension | DX differentiator. |
+| **P3** | R8.5 — plugin system | Extensibility. |
+| **P3** | R8.6 — web dashboard | Visualization. |
+| **P3** | R7.4 — A2A exposure | Agent interop; wait for protocol stability. |
+
+## 6. Measuring progress
 
 | Phase | Measure |
 |-------|---------|
@@ -257,11 +321,16 @@ Small items from the review. They run in parallel with the phases.
 | R4 | Releases with provenance and SBOM. Percentage of policies carrying control IDs. |
 | R5 | Metrics available for every project that uses a template. |
 | R6 | Time from out-of-band change to report. |
+| R7 | Percentage of agent runs with full provenance (model id, prompt hash, signer). `compliance ai` reports generated. |
+| R8 | `audit` and `simulate` adoption per project; dashboard active usage; plugin count once R8.5 ships. |
 
-## 6. Open questions
+## 7. Open questions
 
 1. Which Kubernetes distributions matter first: EKS only, or any conformant cluster?
 2. Should Kyverno policies live in `org-iac-policies` or in a separate repository with its own release cycle?
 3. Which signing identity should release artifacts use: GitHub OIDC (keyless) or an AWS KMS key owned by the organization?
 4. For R1.5 on clusters you do not own, is a render-only diff (no cluster read) acceptable as the default?
 5. Recover the earlier 2026 roadmap file if it exists elsewhere, and reconcile its items with this document.
+6. Which AI regulation framework is the primary target: ISO/IEC 42001 or EU AI Act? (Assumption: one `compliance ai` output, both control mappings.)
+7. Is the plugin system (R8.5) in scope, or wait until two concrete extension requests exist?
+8. VS Code or JetBrains first for R8.7? (Assumption: VS Code, given the Kiro/Cursor/Windsurf user base.)
