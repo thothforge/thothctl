@@ -3,68 +3,68 @@
 version_tools = """[
   {
     "name": "terraform",
-    "version": "1.14.8"
+    "version": "1.17.3"
   },
   {
     "name": "tofu",
-    "version": "1.12.5"
+    "version": "1.13.14"
   },
   {
     "name": "terragrunt",
-    "version": "1.1.3"
+    "version": "1.2.4"
   },
   {
     "name": "thothctl",
-    "version": "0.25.2"
+    "version": "0.37.0"
   },
   {
     "name": "pre-commit",
-    "version": "4.5.1"
+    "version": "4.7.0"
   },
   {
     "name": "tflint",
-    "version": "0.61.0"
+    "version": "0.66.0"
   },
   {
     "name": "checkov",
-    "version": "3.2.511"
+    "version": "3.4.20"
   },
   {
     "name": "terraform-docs",
-    "version": "0.24.0"
+    "version": "0.25.1"
   },
   {
     "name": "terraform-compliance",
-    "version": "1.15.1"
+    "version": "1.17.2"
   },
   {
     "name": "terramate",
-    "version": "0.15.5"
+    "version": "0.17.4"
   },
   {
     "name": "tfswitch",
-    "version": "0.13.1308"
+    "version": "1.22.0"
   },
   {
     "name": "commitizen",
-    "version": "4.13.9",
+    "version": "4.21.2",
     "command": "cz version"
   },
   {
     "name": "pipx",
-    "version": "1.11.0"
+    "version": "1.22.0"
   },
   {
     "name": "uv",
-    "version": "0.11.2"
+    "version": "0.14.0"
   },
   {
     "name": "trivy",
-    "version": "0.69.3"
+    "version": "0.77.0"
   },
   {
     "name": "snyk",
-    "version": "1.1266.0",
+    "version": "1.1310.0",
     "command": "snyk --version"
   },
   {
@@ -74,17 +74,17 @@ version_tools = """[
   },
   {
     "name": "opa",
-    "version": "1.15.0",
+    "version": "1.23.3",
     "command": "opa version"
   },
   {
     "name": "conftest",
-    "version": "0.67.1",
+    "version": "0.71.1",
     "command": "conftest --version"
   },
   {
     "name": "helm",
-    "version": "3.22.1",
+    "version": "4.3.3",
     "command": "helm version --short",
     "group": "kubernetes"
   },
@@ -114,7 +114,7 @@ version_tools = """[
   },
   {
     "name": "kubectl",
-    "version": "1.37.3",
+    "version": "1.38.0",
     "command": "kubectl version --client",
     "group": "kubernetes"
   }

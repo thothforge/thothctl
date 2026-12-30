@@ -19,11 +19,10 @@ class MCPServerCommand(ClickCommand):
         if stdio:
             import asyncio
 
-            # Use Amazon Q compatible server as default for stdio mode
-            from ....services.mcp.stdio_server import serve_amazon_q
+            from ....services.mcp.stdio_server import serve_stdio
 
             # Don't print anything in stdio mode - it breaks MCP protocol
-            asyncio.run(serve_amazon_q())
+            asyncio.run(serve_stdio())
         else:
             # Run in HTTP mode
             with self.ui.status_spinner(f"Starting MCP server on {host}:{port}..."):
@@ -76,6 +75,6 @@ cli = MCPServerCommand.as_click_command(name="server")(
     click.option(
         "--stdio",
         is_flag=True,
-        help="Run in stdio mode (default for Amazon Q compatibility)",
+        help="Run in stdio mode (used by Kiro CLI and OpenCode)",
     ),
 )

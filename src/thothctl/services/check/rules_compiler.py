@@ -10,6 +10,7 @@ Flow:
 Phase 2.2 of the Policy Engine roadmap.
 """
 
+import json
 import logging
 import os
 import textwrap
@@ -21,6 +22,21 @@ logger = logging.getLogger(__name__)
 
 # Default output directory for compiled Rego policies
 DEFAULT_OUTPUT_DIR = ".thothctl/compiled_policies"
+
+
+def _q(value: Any) -> str:
+    """Rego double-quoted string literal. JSON escapes are valid Rego escapes."""
+    return json.dumps(str(value))
+
+
+def _fmt(value: Any) -> str:
+    """Text that is safe inside a ``sprintf`` format string (``%`` is doubled)."""
+    return str(value).replace("%", "%%")
+
+
+def _c(value: Any) -> str:
+    """Text that is safe in a one-line Rego comment."""
+    return " ".join(str(value).split())
 
 
 class RulesCompiler:
@@ -133,21 +149,28 @@ class RulesCompiler:
 
             type_filter = ""
             if resource_types:
-                types_list = ", ".join(f'"{t}"' for t in resource_types)
+                types_list = ", ".join(_q(t) for t in resource_types)
                 type_filter = (
                     f"\n    allowed_types := [{types_list}]"
                     f"\n    resource_type == allowed_types[_]"
                 )
 
+            pattern_q = _q(pattern)
+            msg_q = _q(
+                _fmt(name)
+                + ": resource '%s.%s' does not match naming pattern '"
+                + _fmt(pattern)
+                + "'"
+            )
             rego_rule = textwrap.dedent(
                 f"""\
-                # Rule: {name}
+                # Rule: {_c(name)}
                 {deny_or_warn} contains msg if {{
                     resource_type := object.keys(input.resource)[_]{type_filter}
                     instances := input.resource[resource_type]
                     instance_name := object.keys(instances)[_]
-                    not regex.match(`{pattern}`, instance_name)
-                    msg := sprintf("{name}: resource '%s.%s' does not match naming pattern '{pattern}'", [resource_type, instance_name])
+                    not regex.match({pattern_q}, instance_name)
+                    msg := sprintf({msg_q}, [resource_type, instance_name])
                 }}
             """
             )
@@ -186,19 +209,20 @@ class RulesCompiler:
                 continue
 
             deny_or_warn = "deny" if severity == "error" else "warn"
-            tags_str = ", ".join(f'"{t}"' for t in required_tags)
+            tags_str = ", ".join(_q(t) for t in required_tags)
 
             type_filter_line = ""
             if resource_types:
-                types_str = ", ".join(f'"{t}"' for t in resource_types)
+                types_str = ", ".join(_q(t) for t in resource_types)
                 type_filter_line = (
                     f"    allowed_types := [{types_str}]\n"
                     f"    resource_type == allowed_types[_]\n"
                 )
 
+            msg_q = _q(_fmt(name) + ": resource '%s.%s' missing required tag '%s'")
             rego_rule = textwrap.dedent(
                 f"""\
-                # Rule: {name}
+                # Rule: {_c(name)}
                 {deny_or_warn} contains msg if {{
                     resource_type := object.keys(input.resource)[_]
                 {type_filter_line}    instances := input.resource[resource_type]
@@ -207,7 +231,7 @@ class RulesCompiler:
                     required_tags := [{tags_str}]
                     required_tag := required_tags[_]
                     not instance.tags[required_tag]
-                    msg := sprintf("{name}: resource '%s.%s' missing required tag '%s'", [resource_type, instance_name, required_tag])
+                    msg := sprintf({msg_q}, [resource_type, instance_name, required_tag])
                 }}
             """
             )
@@ -249,9 +273,16 @@ class RulesCompiler:
 
             for i, pattern in enumerate(banned_patterns):
                 rule_id = f"{name}_{i}" if len(banned_patterns) > 1 else name
+                pattern_q = _q(pattern)
+                msg_q = _q(
+                    _fmt(name)
+                    + ": resource '%s.%s' matches banned pattern '"
+                    + _fmt(pattern)
+                    + "' at %s"
+                )
                 rego_rule = textwrap.dedent(
                     f"""\
-                    # Rule: {rule_id} — banned pattern: {pattern}
+                    # Rule: {_c(rule_id)} — banned pattern: {_c(pattern)}
                     {deny_or_warn} contains msg if {{
                         resource_type := object.keys(input.resource)[_]
                         instances := input.resource[resource_type]
@@ -261,8 +292,8 @@ class RulesCompiler:
                         key_str := concat(".", path)
                         val_str := sprintf("%v", [value])
                         combined := sprintf("%s=%s", [key_str, val_str])
-                        regex.match(`{pattern}`, combined)
-                        msg := sprintf("{name}: resource '%s.%s' matches banned pattern '{pattern}' at %s", [resource_type, instance_name, key_str])
+                        regex.match({pattern_q}, combined)
+                        msg := sprintf({msg_q}, [resource_type, instance_name, key_str])
                     }}
                 """
                 )
@@ -305,10 +336,11 @@ class RulesCompiler:
                     "aws_rds_cluster",
                     "aws_elasticache_replication_group",
                 ]
-                types_str = ", ".join(f'"{t}"' for t in db_types)
+                types_str = ", ".join(_q(t) for t in db_types)
+                msg_q = _q(_fmt(name) + ": resource '%s.%s' should have multi_az = true")
                 rego_rule = textwrap.dedent(
                     f"""\
-                    # Rule: {name} — require multi-AZ for databases
+                    # Rule: {_c(name)} — require multi-AZ for databases
                     {deny_or_warn} contains msg if {{
                         db_types := [{types_str}]
                         resource_type := db_types[_]
@@ -317,7 +349,7 @@ class RulesCompiler:
                         instance_name := object.keys(instances)[_]
                         instance := instances[instance_name][_]
                         not instance.multi_az == true
-                        msg := sprintf("{name}: resource '%s.%s' should have multi_az = true", [resource_type, instance_name])
+                        msg := sprintf({msg_q}, [resource_type, instance_name])
                     }}
                 """
                 )
@@ -327,9 +359,11 @@ class RulesCompiler:
             required_modules = config.get("require_modules", [])
             if required_modules:
                 for mod in required_modules:
+                    mod_q = _q(mod)
+                    msg_q = _q(f"{name}: required module '{mod}' not found in project")
                     rego_rule = textwrap.dedent(
                         f"""\
-                        # Rule: {name} — require module: {mod}
+                        # Rule: {_c(name)} — require module: {_c(mod)}
                         {deny_or_warn} contains msg if {{
                             modules := object.get(input, "module", [])
                             module_sources := [src |
@@ -337,8 +371,8 @@ class RulesCompiler:
                                 mod_name := object.keys(mod_block)[_]
                                 src := mod_block[mod_name].source
                             ]
-                            not "{mod}" == module_sources[_]
-                            msg := "{name}: required module '{mod}' not found in project"
+                            count([s | some s in module_sources; s == {mod_q}]) == 0
+                            msg := {msg_q}
                         }}
                     """
                     )
@@ -347,13 +381,26 @@ class RulesCompiler:
             # max_resources_per_file (advisory — conftest runs per-file)
             max_resources = config.get("max_resources_per_file")
             if max_resources is not None:
+                try:
+                    max_resources = int(max_resources)
+                except (TypeError, ValueError):
+                    logger.warning(
+                        "Rule %s: max_resources_per_file must be an integer, got %r",
+                        name,
+                        max_resources,
+                    )
+                    max_resources = None
+            if max_resources is not None:
+                msg_q = _q(
+                    _fmt(name) + f": file has %d resources (max {max_resources})"
+                )
                 rego_rule = textwrap.dedent(
                     f"""\
-                    # Rule: {name} — max {max_resources} resources per file
+                    # Rule: {_c(name)} — max {max_resources} resources per file
                     {deny_or_warn} contains msg if {{
                         resources := input.resource
                         count(resources) > {max_resources}
-                        msg := sprintf("{name}: file has %d resources (max {max_resources})", [count(resources)])
+                        msg := sprintf({msg_q}, [count(resources)])
                     }}
                 """
                 )

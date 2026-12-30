@@ -8,7 +8,13 @@ import sys
 import inquirer
 from colorama import Fore
 
-from .install_k8s_tools import K8S_INSTALLERS, InstallError, install_k8s_tool
+from .install_k8s_tools import (
+    BINARY_INSTALLERS,
+    K8S_INSTALLERS,
+    InstallError,
+    install_k8s_tool,
+    install_pinned_tool,
+)
 from ...check.environment.check_environment import (
     get_tool_version,
     get_tools_name,
@@ -519,17 +525,17 @@ def install_tool(
         "terraform-compliance": lambda: install_terraform_compliance(
             version=versions["terraform-compliance"]
         ),
-        "tflint": install_tflint,
+        "tflint": lambda: install_pinned_tool("tflint", versions["tflint"]),
         "commitizen": lambda: install_commitizen(version=versions["commitizen"]),
         "open-tofu": install_open_tofu,
         "thothctl": install_thothctl,
         "kiro-cli": install_kiro_cli,
         "trivy": lambda: install_trivy(version=versions["trivy"]),
-        "snyk": install_snyk,
+        "snyk": lambda: install_pinned_tool("snyk", versions["snyk"]),
         "tofu": install_open_tofu,
         "uv": lambda: install_uv(version=versions["uv"]),
-        "opa": install_opa,
-        "conftest": install_conftest,
+        "opa": lambda: install_pinned_tool("opa", versions["opa"]),
+        "conftest": lambda: install_pinned_tool("conftest", versions["conftest"]),
         "aws-cdk": install_aws_cdk,
     }
     # Kubernetes tools: verified release downloads, no sudo.
@@ -611,14 +617,14 @@ def bootstrap_env(so):
             install_terramate(version=versions["terramate"])
             install_pre_commit(version=versions["pre-commit"])
             install_terraform_compliance(version=versions["terraform-compliance"])
-            install_tflint()
+            install_pinned_tool("tflint", versions["tflint"])
             install_commitizen(version=versions["commitizen"])
             install_open_tofu()
             install_trivy(version=versions["trivy"])
-            install_snyk()
+            install_pinned_tool("snyk", versions["snyk"])
             install_uv(version=versions["uv"])
-            install_opa()
-            install_conftest()
+            install_pinned_tool("opa", versions["opa"])
+            install_pinned_tool("conftest", versions["conftest"])
             for k8s_tool in K8S_INSTALLERS:
                 install_k8s_tool(k8s_tool, versions[k8s_tool])
         else:

@@ -28,6 +28,7 @@ from .report_parser import parse_checkov_dir, parse_tool_result
 # from .scanners.tfsec import TFSecScanner
 from .scanners.checkov import CheckovScanner
 from .scanners.kics import KICSScanner
+from .scanners.snyk import SnykScanner
 from .scanners.opa import OPAScanner
 from .scanners.scan_reports import ReportProcessor, ReportScanner
 from .scanners.scanners import Scanner, ScanOrchestrator
@@ -62,6 +63,7 @@ class ScanService:
             "checkov": Scanner("checkov", CheckovScanner()),
             "kics": Scanner("kics", KICSScanner()),
             "opa": Scanner("opa", OPAScanner()),
+            "snyk": Scanner("snyk", SnykScanner()),
             "terraform-compliance": Scanner(
                 "terraform-compliance", TerraformComplianceScanner()
             ),

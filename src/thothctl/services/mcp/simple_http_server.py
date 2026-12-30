@@ -527,7 +527,7 @@ class SimpleHTTPMCPServer:
                     {"error": "Missing 'tool' parameter"}, status_code=400
                 )
 
-            # Execute the tool using subprocess (same as Amazon Q server)
+            # Execute the tool using subprocess
             result = await self._execute_thothctl_command(tool_name, arguments)
 
             return JSONResponse({"result": result, "status": "success"})
@@ -542,7 +542,7 @@ class SimpleHTTPMCPServer:
         """Execute a ThothCTL command."""
         import subprocess
 
-        # Build the command (same logic as Amazon Q server)
+        # Build the command
         cmd = ["thothctl"]
 
         if name == "thothctl_init_project":

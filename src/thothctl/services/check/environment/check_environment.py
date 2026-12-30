@@ -44,10 +44,12 @@ class EnvironmentChecker:
             if match:
                 return match.group(1)
 
-        # Fallback: return first 15 chars
-        return (
-            version_output[:15] + "..." if len(version_output) > 15 else version_output
-        )
+        # Fallback: the first non-empty line, shortened
+        for line in version_output.splitlines():
+            line = line.strip()
+            if line:
+                return line[:15] + "..." if len(line) > 15 else line
+        return "unknown"
 
     def _visible_tools(self) -> List[Dict]:
         """Tools to list. Grouped tools (for example Kubernetes) show only when relevant."""
@@ -81,9 +83,9 @@ class EnvironmentChecker:
                 command.split(), capture_output=True, text=True, timeout=10
             )
             if result.returncode == 0:
-                # Extract version from output (first line, remove extra text)
-                version_line = result.stdout.strip().split("\n")[0]
-                clean_version = self._extract_version(version_line, tool["name"])
+                # Some tools (thothctl itself) print a banner before the version,
+                # so search the whole output for the first version number.
+                clean_version = self._extract_version(result.stdout, tool["name"])
                 return True, clean_version
             return False, ""
         except (subprocess.TimeoutExpired, FileNotFoundError, PermissionError, OSError):

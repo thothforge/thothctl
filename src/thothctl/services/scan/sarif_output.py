@@ -146,5 +146,6 @@ def _tool_uri(tool_name: str) -> str:
         "tfsec": "https://aquasecurity.github.io/tfsec/",
         "kics": "https://docs.kics.io/",
         "opa": "https://www.openpolicyagent.org/",
+        "snyk": "https://snyk.io/product/infrastructure-as-code-security/",
     }
     return uris.get(tool_name, "https://thothctl.readthedocs.io/")

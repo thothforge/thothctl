@@ -1,6 +1,5 @@
 """Project bootstrap service implementation."""
 
-import json
 import logging
 import shutil
 import subprocess
@@ -198,20 +197,8 @@ class ProjectBootstrapService:
                     text=True,
                 )
 
-                # Find all .amazonq files in template
-                amazonq_files = []
-                amazonq_dir = clone_path / ".amazonq"
-                if amazonq_dir.exists():
-                    for file_path in amazonq_dir.rglob("*"):
-                        if file_path.is_file():
-                            rel_path = file_path.relative_to(clone_path)
-                            amazonq_files.append(str(rel_path))
-
-                # Check other common scaffold files
-                common_files = [".gitignore", "README.md", ".pre-commit-config.yaml"]
-
-                # Process all files
-                all_target_files = amazonq_files + common_files
+                # Common scaffold files
+                all_target_files = [".gitignore", "README.md", ".pre-commit-config.yaml"]
 
                 for file_path in all_target_files:
                     if file_path not in existing_files:
@@ -224,9 +211,6 @@ class ProjectBootstrapService:
         except subprocess.CalledProcessError:
             # Fallback to basic file list if clone fails
             basic_files = [
-                ".amazonq/project.json",
-                ".amazonq/chat_history.json",
-                ".amazonq/workspace_state.json",
                 ".gitignore",
                 "README.md",
                 ".pre-commit-config.yaml",
@@ -386,111 +370,13 @@ class ProjectBootstrapService:
                         # Create parent directories
                         target_file.parent.mkdir(parents=True, exist_ok=True)
 
-                        # For .amazonq files, merge with existing if they exist
-                        if ".amazonq" in rel_path and target_file.exists():
-                            self._merge_amazonq_file(source_file, target_file, rel_path)
-                        else:
-                            # Copy file directly
-                            shutil.copy2(source_file, target_file)
-
+                        shutil.copy2(source_file, target_file)
                         logger.info(f"Created/Updated: {rel_path}")
-                    else:
-                        # If file doesn't exist in template, create basic version
-                        if ".amazonq" in rel_path:
-                            target_file.parent.mkdir(parents=True, exist_ok=True)
-                            self._create_amazonq_file(target_file, rel_path)
-                            logger.info(f"Created basic: {rel_path}")
 
         except subprocess.CalledProcessError as e:
             logger.warning(f"Failed to clone template: {e}")
             # Fallback: create basic files only if template clone completely fails
             self._create_basic_files(project_path, all_files)
-
-    def _merge_amazonq_file(
-        self, source_file: Path, target_file: Path, rel_path: str
-    ) -> None:
-        """Merge Amazon Q files from template with existing files."""
-        try:
-            # Read existing file
-            with open(target_file, "r") as f:
-                existing_content = json.load(f)
-
-            # Read template file
-            with open(source_file, "r") as f:
-                template_content = json.load(f)
-
-            # Merge based on file type
-            if "project.json" in rel_path:
-                # Update project.json but keep existing name if set
-                merged = template_content.copy()
-                if existing_content.get("name"):
-                    merged["name"] = existing_content["name"]
-                else:
-                    merged["name"] = target_file.parent.parent.name
-
-            elif "chat_history.json" in rel_path:
-                # Keep existing conversations, update structure from template
-                merged = template_content.copy()
-                if "conversations" in existing_content:
-                    merged["conversations"] = existing_content["conversations"]
-
-            elif "workspace_state.json" in rel_path:
-                # Merge workspace state, keeping existing settings
-                merged = template_content.copy()
-                if "workspace" in existing_content:
-                    merged["workspace"].update(existing_content["workspace"])
-
-            else:
-                # For other files, use template as base
-                merged = template_content.copy()
-
-            # Write merged content
-            with open(target_file, "w") as f:
-                json.dump(merged, f, indent=2)
-
-        except (json.JSONDecodeError, KeyError) as e:
-            logger.warning(f"Failed to merge {rel_path}: {e}, using template version")
-            # If merge fails, just copy template file
-            shutil.copy2(source_file, target_file)
-
-    def _create_amazonq_file(self, file_path: Path, rel_path: str) -> None:
-        """Create basic Amazon Q configuration files."""
-        project_name = file_path.parent.parent.name
-
-        if "project.json" in rel_path:
-            content = {
-                "name": project_name,
-                "type": "infrastructure",
-                "framework": "terraform",
-                "created_at": datetime.now().isoformat(),
-            }
-        elif "chat_history.json" in rel_path:
-            content = {"conversations": [], "last_updated": datetime.now().isoformat()}
-        elif "workspace_state.json" in rel_path:
-            content = {
-                "workspace": {
-                    "root": str(file_path.parent.parent),
-                    "initialized": True,
-                    "last_sync": datetime.now().isoformat(),
-                }
-            }
-        else:
-            content = {}
-
-        with open(file_path, "w") as f:
-            json.dump(content, f, indent=2)
-
-    def _create_basic_amazonq_files(
-        self, project_path: Path, file_list: List[str]
-    ) -> None:
-        """Create basic Amazon Q files when template clone fails."""
-        amazonq_files = [f for f in file_list if ".amazonq" in f]
-
-        for rel_path in amazonq_files:
-            file_path = project_path / rel_path
-            file_path.parent.mkdir(parents=True, exist_ok=True)
-            self._create_amazonq_file(file_path, rel_path)
-            logger.info(f"Created: {rel_path}")
 
     def _create_basic_files(self, project_path: Path, file_list: List[str]) -> None:
         """Create basic versions of files when template clone fails completely."""
@@ -498,10 +384,7 @@ class ProjectBootstrapService:
             file_path = project_path / rel_path
             file_path.parent.mkdir(parents=True, exist_ok=True)
 
-            if ".amazonq" in rel_path:
-                # Create basic Amazon Q files as fallback
-                self._create_amazonq_file(file_path, rel_path)
-            elif rel_path == ".gitignore":
+            if rel_path == ".gitignore":
                 content = """# Terraform
 *.tfstate
 *.tfstate.*
@@ -534,7 +417,6 @@ This project has been bootstrapped with ThothCTL support.
 
 This project includes:
 - `.thothcf.toml` - Project configuration and metadata
-- `.amazonq/` - Amazon Q integration files
 - Standard scaffold files for best practices
 """
             elif rel_path == ".pre-commit-config.yaml":
@@ -550,8 +432,7 @@ This project includes:
             else:
                 content = f"# {rel_path}\n# Created by ThothCTL bootstrap\n"
 
-            if ".amazonq" not in rel_path:
-                with open(file_path, "w") as f:
-                    f.write(content)
+            with open(file_path, "w") as f:
+                f.write(content)
 
             logger.info(f"Created fallback: {rel_path}")

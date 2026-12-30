@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-29
+
+### Added
+
+- **Snyk IaC scanner** (`scan iac -t snyk`) for Terraform, CloudFormation and Kubernetes. Opt-in only.
+  The token comes from `SNYK_TOKEN` or from a space (`thothctl scan snyk-token`). A quota or rate
+  limit is reported as `SKIPPED`, a missing token or binary as `FAIL`; neither counts as a pass.
+  Findings flow into the HTML report, SARIF export and PR summary. Snyk is part of the base tool pack.
+- `thothctl scan snyk-token`: save a Snyk token, encrypted, in a space.
+- `org-iac-policies` plan-JSON policies (`shared/policy/plan/`) so the pipeline OPA gate checks tags and regions on `tfplan.json`.
+
+### Changed
+
+- **Tool versions refreshed to the latest releases**: Terraform 1.17.3, OpenTofu 1.13.14, Terragrunt 1.2.4,
+  tflint 0.66.0, terraform-docs 0.25.1, Terramate 0.17.4, Trivy 0.77.0, OPA 1.23.3, Conftest 0.71.1,
+  Checkov 3.4.20, terraform-compliance 1.17.2, Snyk 1.1310.0, kubectl 1.38.0 and **Helm 4.3.3**
+  (Helm 4 renders the same output as 3.22 with the flags ThothCTL uses, apart from blank lines).
+- OPA, Conftest, tflint and Snyk install at the catalog version with a SHA-256 check, without `sudo`
+  or `latest` downloads, like the Kubernetes tools.
+- The `scan` extra now installs `checkov>=3.4.20,<4` (was pinned to 3.2.451).
+- Scan sub-commands accept hyphenated names (`scan snyk-token`).
+
+### Removed
+
+- **Amazon Q references.** `project bootstrap` and `project upgrade` no longer create, merge or list `.amazonq/`
+  files; the scaffold is `.gitignore`, `README.md` and `.pre-commit-config.yaml`. The MCP READMEs point to
+  `thothctl mcp register` for Kiro and OpenCode instead of `q mcp add`. The stdio entry point
+  `serve_amazon_q` is now `serve_stdio`. `.amazonq` stays in the scanners' directory skip-lists so old
+  folders from earlier tools are still ignored.
+
+### Fixed
+
+Found by the 0.37.0 functional test run (`Reports/functional_tests_thothctl_0.37.0_20261229.md`).
+
+- **`scan iac -t opa` reported a pass when conftest could not run.** A policy that fails to load made
+  conftest exit 1 with no output, which was read as "0 tests passed". It is now a `FAIL` with conftest's
+  error, and `--enforcement hard` fails the pipeline.
+- **`check iac -type rules` ignored violations.** It looked for an `exit_code` the scanner never returns,
+  so it always printed "All organizational rules passed" and exited 0. It now reads the scan status and
+  findings, lists the violations and exits 1. A scan that cannot run also exits 1.
+- **The rules compiler wrote invalid or injectable Rego.** Backslashes (`0\.0\.0\.0/0`), quotes, `%`,
+  backticks and newlines in rule names, patterns, tags and modules are now escaped. `max_resources_per_file`
+  must be an integer. The `require_modules` rule used a wildcard under `not`, which OPA rejects; it is rewritten.
+- `generate iac --apply` alone now writes the files (it needed `--no-dry-run` as well).
+- `generate iac` exits 1 when generation fails or the provider cannot start, and names the cause
+  (for example a missing package) instead of "AI returned no files".
+- `generate iac` no longer fails on a first dry run when the output directory does not exist yet.
+- `openai` is now a declared dependency. A fresh install could not use `generate iac` or the OpenAI-style providers.
+- `mcp status` no longer fails on every machine without the Amazon Q CLI. It checks the Kiro and OpenCode
+  config files, and `--client <name>` exits 1 when that client is not registered. The deprecated Amazon Q
+  check is removed.
+- `check environment` showed banner characters as the thothctl version. The version is now read from the whole output.
+- `check project iac` in soft mode no longer says "validation failed" while exiting 0. It says issues were
+  found and how to make them fail.
+- Cost analysis of Azure and GCP plans is labelled with the provider (title, header, recommendations and region),
+  not "AWS".
+- Commands can now end with a chosen exit code (`click.exceptions.Exit`) without it being rewritten into a generic error.
+
 ## [0.37.0] - 2026-12-29
 
 ### Added

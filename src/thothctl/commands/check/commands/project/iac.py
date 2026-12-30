@@ -240,6 +240,16 @@ class CheckProjectIaCCommand(ClickCommand):
                     style="green",
                     box=box.ROUNDED,
                 )
+            elif not (kwargs.get("mode") == "strict" or enforcement == "hard"):
+                # Soft mode reports but does not fail, so the message must not say "failed".
+                summary_panel = Panel(
+                    "⚠ [yellow]IaC project structure issues found[/yellow]\n"
+                    "💡 [blue]Soft mode: exit code 0. Use --mode strict or "
+                    "--enforcement hard to fail on these issues[/blue]",
+                    title="Summary",
+                    style="yellow",
+                    box=box.ROUNDED,
+                )
             else:
                 summary_panel = Panel(
                     "❌ [red]IaC project structure validation failed[/red]\n"

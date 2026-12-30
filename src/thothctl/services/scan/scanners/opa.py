@@ -215,6 +215,21 @@ class OPAScanner(ScannerPort):
             with open(json_report, "w") as f:
                 f.write(result_json.stdout or "[]")
 
+            # conftest exits 1 when it found violations (JSON on stdout) and also
+            # when it could not load the policies or inputs (nothing on stdout).
+            # The second case is no verdict, so it must never read as a pass.
+            tool_error = self._conftest_tool_error(result_json)
+            if tool_error:
+                self.ui.show_error(f"Conftest could not run: {tool_error}")
+                return {
+                    "status": "FAIL",
+                    "error": f"conftest could not run: {tool_error}",
+                    "report_path": report_dir,
+                    "report_data": {},
+                    "issues_count": 0,
+                    "findings": [],
+                }
+
             # Run again with JUnit output for the HTML report pipeline
             cmd_junit = cmd_json.copy()
             cmd_junit[cmd_junit.index("json")] = "junit"
@@ -245,17 +260,6 @@ class OPAScanner(ScannerPort):
             # Generate HTML report (unified style)
             self._generate_html_report(report_dir, report_data, findings, "Conftest")
 
-            # conftest exit codes: 0=pass, 1=failure/violation, 2=error
-            if result_json.returncode == 2:
-                self.ui.show_error(f"Conftest error: {result_json.stderr}")
-                return {
-                    "status": "FAIL",
-                    "error": result_json.stderr,
-                    "report_path": report_dir,
-                    "report_data": report_data,
-                    "findings": findings,
-                }
-
             self.ui.show_success()
             return {
                 "status": "COMPLETE",
@@ -272,6 +276,24 @@ class OPAScanner(ScannerPort):
             self.logger.error(f"Conftest scan failed: {e}", exc_info=True)
             self.ui.show_error(f"Conftest scan failed: {e}")
             return {"status": "FAIL", "error": str(e)}
+
+    @staticmethod
+    def _conftest_tool_error(result) -> Optional[str]:
+        """Return why conftest gave no verdict, or None when its output is usable.
+
+        Exit 0: all checks passed. Exit 1 with a JSON list: violations. Anything
+        else (exit 2+, exit 1 without parsable output) is a tool failure.
+        """
+        detail = " ".join((result.stderr or "").split())[:500]
+        if result.returncode == 0:
+            return None
+        if result.returncode == 1:
+            try:
+                parsed = json.loads(result.stdout or "")
+            except (json.JSONDecodeError, TypeError):
+                return detail or "exit 1 with no parsable output"
+            return None if isinstance(parsed, list) else (detail or "unexpected output")
+        return detail or f"exit {result.returncode}"
 
     # ── OPA exec mode ──────────────────────────────────────────────────
 

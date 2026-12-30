@@ -19,6 +19,7 @@ import shutil
 import stat
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
@@ -29,6 +30,8 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = 120
 MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
+# The Snyk CLI is a single self-contained binary of several hundred MB.
+SNYK_MAX_DOWNLOAD_BYTES = 600 * 1024 * 1024
 BIN_DIR_ENV = "THOTHCTL_BIN_DIR"
 
 
@@ -46,15 +49,16 @@ def machine_arch() -> str:
     raise InstallError(f"Unsupported CPU architecture: {machine}")
 
 
-def _download(url: str) -> bytes:
-    """Download ``url`` into memory, refusing oversized responses."""
+def _download(url: str, max_bytes: Optional[int] = None) -> bytes:
+    """Download ``url`` into memory, refusing responses over ``max_bytes`` (default 200 MB)."""
+    limit = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
     try:
         with requests.get(url, timeout=TIMEOUT, stream=True) as response:
             response.raise_for_status()
             chunks, size = [], 0
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 size += len(chunk)
-                if size > MAX_DOWNLOAD_BYTES:
+                if size > limit:
                     raise InstallError(f"Download too large: {url}")
                 chunks.append(chunk)
     except requests.RequestException as exc:
@@ -271,6 +275,94 @@ K8S_INSTALLERS: Dict[str, Callable[[str], Path]] = {
     "kyverno": install_kyverno,
     "kubectl": install_kubectl,
 }
+
+
+# ── Other pinned scanner and policy tools ────────────────────────────────────
+# Same rules as above: pinned version, SHA-256 verified, no sudo, no shell.
+
+
+def _extract_zip_member(archive: bytes, member: str) -> bytes:
+    """Return the bytes of one regular file named ``member`` from a zip."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            for info in zf.infolist():
+                if os.path.basename(info.filename) == member and not info.is_dir():
+                    return zf.read(info)
+    except zipfile.BadZipFile as exc:
+        raise InstallError(f"Invalid archive: {exc}") from exc
+    raise InstallError(f"'{member}' not found in archive")
+
+
+def install_opa(version: str) -> Path:
+    """OPA static binary from open-policy-agent/opa."""
+    arch = machine_arch()
+    asset = f"opa_linux_{arch}_static"
+    base = f"https://github.com/open-policy-agent/opa/releases/download/v{version}"
+    data = _download(f"{base}/{asset}")
+    expected = _github_asset_digest("open-policy-agent/opa", f"v{version}", asset)
+    if not expected:
+        expected = _text(f"{base}/{asset}.sha256").split()[0].lower()
+    _verify(data, expected, asset)
+    return _finish("opa", version, _write_binary("opa", data))
+
+
+def install_conftest(version: str) -> Path:
+    """Conftest from open-policy-agent/conftest."""
+    arch = "x86_64" if machine_arch() == "amd64" else "arm64"
+    asset = f"conftest_{version}_Linux_{arch}.tar.gz"
+    base = f"https://github.com/open-policy-agent/conftest/releases/download/v{version}"
+    data = _download(f"{base}/{asset}")
+    expected = _github_asset_digest("open-policy-agent/conftest", f"v{version}", asset)
+    if not expected:
+        expected = _checksum_from_listing(_text(f"{base}/checksums.txt"), asset)
+    _verify(data, expected, asset)
+    return _finish(
+        "conftest", version, _write_binary("conftest", _extract_member(data, "conftest"))
+    )
+
+
+def install_tflint(version: str) -> Path:
+    """tflint from terraform-linters/tflint (zip archive)."""
+    asset = f"tflint_linux_{machine_arch()}.zip"
+    base = f"https://github.com/terraform-linters/tflint/releases/download/v{version}"
+    data = _download(f"{base}/{asset}")
+    expected = _github_asset_digest("terraform-linters/tflint", f"v{version}", asset)
+    if not expected:
+        expected = _checksum_from_listing(_text(f"{base}/checksums.txt"), asset)
+    _verify(data, expected, asset)
+    return _finish(
+        "tflint", version, _write_binary("tflint", _extract_zip_member(data, "tflint"))
+    )
+
+
+def install_snyk(version: str) -> Path:
+    """Snyk CLI from static.snyk.io (checksum file published next to the binary)."""
+    asset = "snyk-linux" if machine_arch() == "amd64" else "snyk-linux-arm64"
+    base = f"https://static.snyk.io/cli/v{version}"
+    data = _download(f"{base}/{asset}", SNYK_MAX_DOWNLOAD_BYTES)
+    expected = _text(f"{base}/{asset}.sha256").split()[0].lower()
+    _verify(data, expected, f"{asset} v{version}")
+    return _finish("snyk", version, _write_binary("snyk", data))
+
+
+BINARY_INSTALLERS: Dict[str, Callable[[str], Path]] = {
+    "opa": install_opa,
+    "conftest": install_conftest,
+    "tflint": install_tflint,
+    "snyk": install_snyk,
+}
+
+
+def install_pinned_tool(name: str, version: str) -> Path:
+    """Install one of the pinned scanner/policy tools."""
+    installer = BINARY_INSTALLERS.get(name)
+    if installer is None:
+        raise InstallError(f"Unknown tool: {name}")
+    print(f"{Fore.MAGENTA}Installing {name} {version}{Fore.RESET}")
+    try:
+        return installer(version)
+    except (InstallError, OSError) as exc:
+        raise InstallError(f"{name} {version}: {exc}") from exc
 
 
 def install_k8s_tool(name: str, version: str) -> Path:

@@ -12,7 +12,7 @@ thothctl scan iac [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `-t, --tools [checkov\|trivy\|kics\|terraform-compliance\|opa\|kubeconform\|kube-linter\|kyverno]` | Specify which security scanning tools to use. Default: `checkov`, or the Kubernetes set for Kubernetes projects |
+| `-t, --tools [checkov\|trivy\|kics\|terraform-compliance\|opa\|snyk\|kubeconform\|kube-linter\|kyverno]` | Specify which security scanning tools to use. Default: `checkov`, or the Kubernetes set for Kubernetes projects |
 | `--project-type [auto\|terraform\|cloudformation\|cdk\|kubernetes\|helm\|kustomize\|crossplane\|kro\|gitops]` | Project family to scan (default: `auto`) |
 | `--values PATH` | Helm values file used to render charts. Repeatable, later files override |
 | `--kube-version TEXT` | Kubernetes version for rendering and schema validation, for example `1.31` |
@@ -61,6 +61,26 @@ thothctl scan iac -t trivy
 After running a Trivy scan, ThothCTL generates a unified HTML report with severity breakdown, findings, and trend analysis:
 
 ![Scan Report Example](../../../img/stable/scan_report_example.png)
+
+### Snyk IaC (optional, hosted)
+
+[Snyk IaC](https://docs.snyk.io/scan-with-snyk/snyk-iac) scans Terraform, CloudFormation and Kubernetes (including rendered Helm and Kustomize output). It runs only when you ask for it with `-t snyk` and is never part of the default tool set.
+
+!!! warning "Snyk is a hosted service"
+    `snyk iac test` sends the IaC it scans to Snyk's API, so it needs network egress and an account. The free plan has a monthly test limit; the Team plan raises it.
+
+**Token.** ThothCTL looks for the token in this order:
+
+1. `SNYK_TOKEN` environment variable.
+2. A token saved for a space with `thothctl scan snyk-token --space <name>`. It is stored encrypted. Set `THOTH_SPACE_PASSWORD` to decrypt it in CI. Without the password, a non-interactive run finds no token instead of waiting for a prompt.
+
+```bash
+export SNYK_TOKEN=...            # or: thothctl scan snyk-token --space my-space
+thothctl scan iac -t snyk
+thothctl scan iac -t checkov -t snyk --space my-space --enforcement hard
+```
+
+**Results.** Findings appear in the unified report, the SARIF export and the markdown summary like any other tool. Snyk does not report passed checks, so the "passed" count is the number of scanned files without issues. A missing token, a missing binary or a failed run is reported as `FAIL`. A reached quota or rate limit is reported as `SKIPPED`, and a repository with no supported files as `NO_TARGETS`. None of these count as a pass. Set `SNYK_CFG_ORG` to scan under a specific Snyk organization.
 
 ### KICS
 

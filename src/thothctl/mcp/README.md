@@ -1,6 +1,6 @@
 # ThothCTL MCP Server
 
-This module provides a Model Context Protocol (MCP) server for ThothCTL, allowing AI assistants like Amazon Q to interact with ThothCTL functionality.
+This module provides a Model Context Protocol (MCP) server for ThothCTL, allowing AI assistants like Kiro and OpenCode to interact with ThothCTL functionality.
 
 ## What is MCP?
 
@@ -16,12 +16,14 @@ thothctl mcp --port 8080
 
 This will start the MCP server on port 8080 (default).
 
-## Registering with Amazon Q
+## Registering with an AI assistant
 
-To use ThothCTL with Amazon Q, you need to register the MCP server with the Q CLI:
+Register the server with Kiro CLI or OpenCode (stdio mode, no HTTP server needed):
 
 ```bash
-q mcp add thothctl http://localhost:8080
+thothctl mcp register --client kiro
+thothctl mcp register --client opencode --scope workspace
+thothctl mcp status            # shows where the server is registered
 ```
 
 ## Available Tools

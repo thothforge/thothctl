@@ -105,11 +105,16 @@ class CheckIaCCommand(ClickCommand):
             elif kwargs["check_type"] == "rules":
                 self.ui.print_info("📏 Running organizational rules evaluation...")
                 result = self._run_rules_evaluation(directory=directory, **kwargs)
+                if not result:
+                    # Click ignores a returned False, so end with a failing exit code.
+                    raise click.exceptions.Exit(1)
                 return result
 
             self.logger.debug("Check completed successfully")
             return True
 
+        except click.exceptions.Exit:
+            raise
         except Exception as e:
             self.logger.error(f"Failed to execute check command: {str(e)}")
             raise
@@ -2277,7 +2282,10 @@ new vis.Network(container, data, options);
 
         # Main header
         self.console.print("\n" + "=" * 80)
-        self.console.print("💰 AWS COST ANALYSIS", style="bold cyan")
+        providers = getattr(analysis, "analysis_metadata", {}).get("providers") or ["AWS"]
+        self.console.print(
+            f"💰 {' + '.join(providers).upper()} COST ANALYSIS", style="bold cyan"
+        )
         self.console.print("=" * 80)
 
         # Cost summary
@@ -2488,56 +2496,62 @@ new vis.Network(container, data, options);
                 },
             )
 
-            # Step 3: Report results
-            exit_code = result.get("exit_code", 0)
-            report_path = result.get("json_report", "")
+            # Step 3: Report results. The scanner returns a status dict, not an exit code.
+            status = result.get("status")
+            if status != "COMPLETE":
+                self.ui.print_error(
+                    "❌ Rule evaluation could not run: "
+                    f"{result.get('error') or status or 'no result'}. This is not a pass."
+                )
+                return False
 
-            if exit_code == 0:
-                self.ui.print_success("✅ All organizational rules passed!")
-                return True
-
-            # Parse conftest JSON output for structured display
+            failures, warnings = [], []
+            report_dir = result.get("report_path", "")
+            report_path = (
+                os.path.join(report_dir, "conftest_results.json") if report_dir else ""
+            )
             if report_path and os.path.exists(report_path):
                 import json
 
                 with open(report_path, "r") as f:
-                    findings = json.load(f)
-
-                failures = []
-                warnings = []
-                for entry in findings:
-                    for failure in entry.get("failures", []):
+                    entries = json.load(f)
+                for entry in entries:
+                    for failure in entry.get("failures", []) or []:
                         failures.append(failure.get("msg", ""))
-                    for warning in entry.get("warnings", []):
+                    for warning in entry.get("warnings", []) or []:
                         warnings.append(warning.get("msg", ""))
 
-                if failures or warnings:
-                    table = Table(
-                        title="📏 Rule Violations",
-                        box=box.ROUNDED,
-                        show_lines=True,
-                    )
-                    table.add_column("Severity")
-                    table.add_column("Message")
+            # issues_count covers the case where the saved report is missing.
+            violated = bool(failures) or result.get("issues_count", 0) > 0
 
-                    for msg in failures:
-                        table.add_row("[red]ERROR[/red]", msg)
-                    for msg in warnings:
-                        table.add_row("[yellow]WARN[/yellow]", msg)
+            if failures or warnings:
+                table = Table(
+                    title="📏 Rule Violations",
+                    box=box.ROUNDED,
+                    show_lines=True,
+                )
+                table.add_column("Severity")
+                table.add_column("Message")
 
-                    self.console.print(table)
-                    self.console.print(
-                        f"\n[bold]Summary:[/bold] "
-                        f"[red]{len(failures)} failure(s)[/red], "
-                        f"[yellow]{len(warnings)} warning(s)[/yellow]"
-                    )
+                for msg in failures:
+                    table.add_row("[red]ERROR[/red]", msg)
+                for msg in warnings:
+                    table.add_row("[yellow]WARN[/yellow]", msg)
 
-            if exit_code != 0:
+                self.console.print(table)
+                self.console.print(
+                    f"\n[bold]Summary:[/bold] "
+                    f"[red]{len(failures)} failure(s)[/red], "
+                    f"[yellow]{len(warnings)} warning(s)[/yellow]"
+                )
+
+            if violated:
                 self.ui.print_error(
                     "❌ Rule evaluation failed — policy violations found."
                 )
                 return False
 
+            self.ui.print_success("✅ All organizational rules passed!")
             return True
 
         except Exception as e:

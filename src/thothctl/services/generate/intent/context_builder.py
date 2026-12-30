@@ -488,8 +488,11 @@ class ContextBuilder:
         if (directory / "cdk.json").exists():
             return "cdkv2"
 
+        # A new output directory does not exist yet (dry run before first write).
+        entries = list(directory.iterdir()) if directory.is_dir() else []
+
         # Check for CloudFormation templates
-        for f in directory.iterdir():
+        for f in entries:
             if f.suffix in (".yaml", ".yml") and f.is_file():
                 try:
                     content = f.read_text(encoding="utf-8", errors="ignore")[:200]

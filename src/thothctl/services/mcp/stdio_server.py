@@ -514,10 +514,10 @@ async def thothctl_quickstart() -> str:
 # --- Entry point ---
 
 
-async def serve_amazon_q():
+async def serve_stdio():
     """Run the MCP server in stdio mode."""
     await server.run_stdio_async()
 
 
 if __name__ == "__main__":
-    asyncio.run(serve_amazon_q())
+    asyncio.run(serve_stdio())

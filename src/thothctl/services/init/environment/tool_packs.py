@@ -100,6 +100,7 @@ PACKS: Dict[str, ToolPack] = {
             "kiro-cli",
             "checkov",
             "trivy",
+            "snyk",
             "opa",
             "conftest",
         ],

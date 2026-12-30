@@ -34,13 +34,17 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TOOLS = ("checkov", "kubeconform", "kube-linter", "kyverno", "opa")
 K8S_ONLY_TOOLS = ("kubeconform", "kube-linter", "kyverno")
-SUPPORTED_TOOLS = DEFAULT_TOOLS + ("trivy",)
+SUPPORTED_TOOLS = DEFAULT_TOOLS + ("trivy", "snyk")
 
 TOOL_TIMEOUT_SECONDS = 300
 
 
 class ToolUnavailable(RuntimeError):
     """The tool, or the policies it needs, is not installed or configured."""
+
+
+class ToolSkipped(RuntimeError):
+    """The tool gave no verdict (for example a quota limit). Reported as SKIPPED, never as a pass."""
 
 
 class ToolFailure(RuntimeError):
@@ -56,6 +60,7 @@ class KubernetesOptions:
     allow_remote_bases: bool = False
     policy_dir: str = "policy"
     schema_locations: List[str] = field(default_factory=list)
+    space: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: Optional[dict]) -> "KubernetesOptions":
@@ -68,6 +73,7 @@ class KubernetesOptions:
             allow_remote_bases=bool(data.get("allow_remote_bases", False)),
             policy_dir=data.get("policy_dir") or "policy",
             schema_locations=list(data.get("schema_locations", [])),
+            space=data.get("space") or None,
         )
 
 
@@ -108,6 +114,7 @@ class KubernetesScanRunner:
         self._tool_functions: Dict[str, Callable[[Path, Path], parsers.ToolOutcome]] = {
             "checkov": self._checkov,
             "trivy": self._trivy,
+            "snyk": self._snyk,
             "kubeconform": self._kubeconform,
             "kube-linter": self._kube_linter,
             "kyverno": self._kyverno,
@@ -250,6 +257,9 @@ class KubernetesScanRunner:
             except ToolUnavailable as exc:
                 results[tool] = status_result("FAIL" if explicit else "SKIPPED", str(exc))
                 continue
+            except ToolSkipped as exc:
+                results[tool] = status_result("SKIPPED", str(exc))
+                continue
             except (ToolFailure, parsers.ParseError, subprocess.TimeoutExpired, OSError) as exc:
                 results[tool] = status_result("FAIL", f"{tool} failed: {exc}")
                 continue
@@ -350,6 +360,35 @@ class KubernetesScanRunner:
             cmd[-1:-1] = ["--ignorefile", str(ignore)]
         self._exec(cmd, ok_codes=(0,), expect_output=False)
         return parsers.parse_trivy(target.read_text(encoding="utf-8"))
+
+    def _snyk(self, stage: Path, out_dir: Path) -> parsers.ToolOutcome:
+        from ..snyk_support import TOKEN_HINT, resolve_token, run_snyk
+
+        snyk = self._executable("snyk")
+        token = resolve_token(self.options.space)
+        if not token:
+            raise ToolUnavailable(f"No Snyk token. {TOKEN_HINT}")
+        run = run_snyk(snyk, str(stage), token)
+        if run.status == "SKIPPED":
+            raise ToolSkipped(run.message)
+        if run.status == "NO_TARGETS":
+            return parsers.ToolOutcome()
+        if run.status != "COMPLETE":
+            raise ToolFailure(run.message)
+        self._save(out_dir, "snyk-results.json", run.raw_json)
+        return parsers.ToolOutcome(
+            passed=run.parsed.files_clean,
+            failed=len(run.parsed.findings),
+            skipped=run.parsed.ignored,
+            findings=[
+                parsers._finding(
+                    f["id"], f["severity"], f["title"],
+                    file=f["file"], line=f["line"],
+                )
+                | {"resource": f["resource"]}
+                for f in run.parsed.findings
+            ],
+        )
 
     def _kubeconform(self, stage: Path, out_dir: Path) -> parsers.ToolOutcome:
         cmd = [

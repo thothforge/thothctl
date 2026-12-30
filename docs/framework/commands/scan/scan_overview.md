@@ -45,7 +45,7 @@ thothctl scan iac -t checkov --output sarif
 
 | Option | Description |
 |--------|-------------|
-| `-t, --tools` | Specify scanning tools: `checkov`, `trivy`, `kics`, `terraform-compliance`, `opa` |
+| `-t, --tools` | Specify scanning tools: `checkov`, `trivy`, `kics`, `terraform-compliance`, `opa`, `snyk` |
 | `--enforcement [soft\|hard]` | Exit 0 (soft) or exit 1 on violations (hard) |
 | `--gate-source [local\|secobserve\|both]` | Which gate decides pass/fail: local findings (default), the SecObserve security gate, or both |
 | `--publish-to [defectdojo\|secobserve]` | Publish findings to a vulnerability management platform |
@@ -83,6 +83,7 @@ ThothCTL automatically tracks scan results in `~/.thothcf/scan_history.db` (SQLi
 | **Checkov** | Static analysis with built-in rules | `checkov` binary |
 | **Trivy** | Vulnerability and misconfiguration detection | `trivy` binary |
 | **KICS** | Static analysis via Docker | Docker |
+| **Snyk IaC** | Hosted analysis, opt-in with `-t snyk` | `snyk` CLI, `SNYK_TOKEN` |
 | **Terraform-compliance** | BDD-style compliance testing against tfplan.json | `terraform-compliance` (pip) |
 | **OPA/Conftest** | Custom policy evaluation with Rego | `conftest` and/or `opa` binary |
 | **kubeconform** | Kubernetes schema validation | `kubeconform` |

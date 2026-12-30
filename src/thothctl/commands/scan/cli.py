@@ -29,10 +29,11 @@ class ScanCLI(click.Group):
 
     def list_commands(self, ctx):
         """Return sorted list of commands."""
-        return sorted(self.commands.keys())
+        return sorted(name.replace("_", "-") for name in self.commands)
 
     def get_command(self, ctx, cmd_name):
         """Get a specific command by name."""
+        cmd_name = cmd_name.replace("-", "_")
         try:
             module_path = Path(__file__).parent / "commands" / f"{cmd_name}.py"
 

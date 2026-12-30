@@ -35,6 +35,21 @@ from .pricing.providers.vpc_pricing import VPCPricingProvider
 logger = logging.getLogger(__name__)
 
 
+def provider_of(cost: ResourceCost) -> str:
+    """Cloud provider of a priced resource, from its service name."""
+    name = cost.service_name or ""
+    if name.startswith("Azure"):
+        return "Azure"
+    if name.startswith("GCP"):
+        return "GCP"
+    return "AWS"
+
+
+def providers_label(providers: List[str]) -> str:
+    """``AWS``, ``Azure``, or ``AWS + Azure`` for report titles."""
+    return " + ".join(providers) if providers else "AWS"
+
+
 class CostAnalyzer:
     """Main cost analysis service"""
 
@@ -350,10 +365,20 @@ class CostAnalyzer:
             warnings=warnings,
             analysis_metadata={
                 "plan_file": plan_file,
-                "region": self.region,
+                "region": self._report_region(resource_costs),
+                "providers": self._provider_names(resource_costs),
                 "api_available": self.pricing_client.is_available(),
             },
         )
+
+    def _provider_names(self, costs: List[ResourceCost]) -> List[str]:
+        return sorted({provider_of(c) for c in costs}) or ["AWS"]
+
+    def _report_region(self, costs: List[ResourceCost]) -> str:
+        """The AWS default region, or the regions the non-AWS resources are in."""
+        if not costs or any(provider_of(c) == "AWS" for c in costs):
+            return self.region
+        return ", ".join(sorted({c.region for c in costs if c.region})) or self.region
 
     def _breakdown_by_service(self, costs: List[ResourceCost]) -> Dict[str, float]:
         """Group costs by AWS service"""
@@ -381,6 +406,8 @@ class CostAnalyzer:
         """Generate cost optimization recommendations based on actual resources"""
         recommendations = []
 
+        aws = any(provider_of(c) == "AWS" for c in costs) or not costs
+
         # Always provide baseline recommendations
         if total_cost > 0:
             recommendations.append(
@@ -391,6 +418,8 @@ class CostAnalyzer:
         if total_cost > 1000:
             recommendations.append(
                 "💰 Consider Reserved Instances or Savings Plans for 1-3 year commitments (up to 72% savings)"
+                if aws
+                else "💰 Consider reservations or committed-use discounts for steady workloads"
             )
         if total_cost > 500:
             recommendations.append(
@@ -399,6 +428,8 @@ class CostAnalyzer:
         if total_cost > 100:
             recommendations.append(
                 "🔍 Set up AWS Cost Explorer, budgets, and billing alerts"
+                if aws
+                else "🔍 Set up cost budgets and billing alerts in your cloud console"
             )
         elif total_cost > 10:
             recommendations.append(
@@ -621,7 +652,7 @@ class CostAnalyzer:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AWS Cost Analysis Report</title>
+    <title>{providers_label(analysis.analysis_metadata.get("providers", []))} Cost Analysis Report</title>
     <style>
         :root {{
             --thoth-primary: #667eea;
@@ -810,7 +841,7 @@ class CostAnalyzer:
 <body>
     <div class="container">
         <div class="header">
-            <h1>💰 AWS Cost Analysis Report</h1>
+            <h1>💰 {providers_label(analysis.analysis_metadata.get("providers", []))} Cost Analysis Report</h1>
             <p>Infrastructure Cost Estimation</p>
         </div>
         

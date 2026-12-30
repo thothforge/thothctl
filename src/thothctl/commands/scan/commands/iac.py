@@ -131,6 +131,10 @@ class RestoredIaCScanCommand(ClickCommand):
             if policy_dir:
                 scan_options["policy_dir"] = policy_dir
 
+            # Space used to look up the Snyk token when SNYK_TOKEN is not set
+            if kwargs.get("space"):
+                scan_options["_space"] = kwargs["space"]
+
             # Project family routing and Kubernetes settings
             project_type = (kwargs.get("project_type") or "auto").lower()
             scan_options["_project_type_override"] = None if project_type == "auto" else project_type
@@ -441,6 +445,7 @@ class RestoredIaCScanCommand(ClickCommand):
             except Exception as exc:  # noqa: BLE001
                 self.logger.warning(f"Could not read [kubernetes] from .thothcf.toml: {exc}")
         settings.pop("allow_remote_bases", None)
+        settings.pop("space", None)  # only the command line may pick the credential space
 
         root = os.path.realpath(code_directory)
         values = []
@@ -460,6 +465,7 @@ class RestoredIaCScanCommand(ClickCommand):
         if kwargs.get("kube_version"):
             settings["kube_version"] = kwargs["kube_version"]
         settings["allow_remote_bases"] = bool(kwargs.get("allow_remote_bases"))
+        settings["space"] = kwargs.get("space")
         if policy_dir:
             settings["policy_dir"] = policy_dir
         return settings
@@ -1391,12 +1397,14 @@ cli = RestoredIaCScanCommand.as_click_command(
         default=None,
         help="Security scanning tools to use (default: checkov; Kubernetes projects "
         "default to checkov, kubeconform, kube-linter, kyverno and opa). "
-        "Note: KICS requires Docker",
+        "Note: KICS requires Docker. Snyk is a hosted service: it needs a token (SNYK_TOKEN or a space credential), "
+        "sends the scanned IaC to Snyk and is never part of the default set",
         type=click.Choice(
             [
                 "checkov",
                 "trivy",
                 "kics",
+                "snyk",
                 "terraform-compliance",
                 "opa",
                 "kubeconform",
@@ -1502,7 +1510,7 @@ cli = RestoredIaCScanCommand.as_click_command(
     ),
     click.option(
         "--space",
-        help="Space name for credential resolution (Azure DevOps)",
+        help="Space name for credential resolution (Azure DevOps, Snyk token)",
         default=None,
     ),
     click.option(

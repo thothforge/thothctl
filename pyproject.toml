@@ -31,6 +31,7 @@ dependencies = [
     "requests",
     "cryptography>=41.0.0",
     "mcp>=2.0.0",
+    "openai>=1.40.0",  # generate iac and ai-review providers (ollama, openai, azure)
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
     # Windows-specific dependencies
@@ -63,7 +64,7 @@ classifiers = [
 [project.optional-dependencies]
 # Security scanners that thothctl runs as command-line tools (never imported).
 scan = [
-    "checkov==3.2.451",
+    "checkov>=3.4.20,<4",
     "terraform-compliance>=1.3.48",
 ]
 dev = [

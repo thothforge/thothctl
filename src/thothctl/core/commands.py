@@ -87,8 +87,9 @@ class ClickCommand(ABC):
                         result = cmd_instance.execute(**kwargs)
                         cmd_instance.post_execute(**kwargs)
                         return result
-                except click.ClickException:
-                    # Keep Click's own errors intact (e.g. UsageError -> exit 2).
+                except (click.ClickException, click.exceptions.Exit):
+                    # Keep Click's own errors intact (e.g. UsageError -> exit 2) and
+                    # let a command end with a chosen exit code (Exit).
                     raise
                 except Exception as e:
                     cmd_instance.logger.error(str(e))

@@ -143,3 +143,46 @@ def test_analyzer_routes_multicloud_plan(tmp_path):
     analysis = CostAnalyzer().analyze_terraform_plan(str(path))
     assert analysis.total_monthly_cost == pytest.approx(6.1 + 7.6)
     assert not analysis.warnings
+
+
+def _analyze(tmp_path, changes):
+    import json
+
+    from thothctl.services.check.project.cost.cost_analyzer import CostAnalyzer
+
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps({"resource_changes": changes, "planned_values": {"root_module": {}}}))
+    return CostAnalyzer().analyze_terraform_plan(str(path))
+
+
+def test_azure_report_is_not_labelled_aws(tmp_path):
+    analysis = _analyze(
+        tmp_path,
+        [change("azurerm_linux_virtual_machine", {"size": "Standard_D8s_v3", "location": "westeurope"})],
+    )
+    assert analysis.analysis_metadata["providers"] == ["Azure"]
+    assert analysis.analysis_metadata["region"] == "westeurope"
+    text = " ".join(analysis.recommendations)
+    assert "AWS" not in text and "Savings Plans" not in text
+
+
+def test_mixed_plan_lists_both_providers(tmp_path):
+    analysis = _analyze(
+        tmp_path,
+        [
+            change("azurerm_linux_virtual_machine", {"size": "Standard_B1s", "location": "westeurope"}),
+            change("aws_instance", {"instance_type": "t3.micro"}),
+        ],
+    )
+    assert analysis.analysis_metadata["providers"] == ["AWS", "Azure"]
+
+
+def test_html_report_title_names_the_provider(tmp_path):
+    from thothctl.services.check.project.cost.cost_analyzer import CostAnalyzer
+
+    analysis = _analyze(tmp_path, [change("google_compute_instance", {"machine_type": "e2-micro"})])
+    out = tmp_path / "r.html"
+    CostAnalyzer().generate_html_report(analysis, out)
+    page = out.read_text()
+    assert "GCP Cost Analysis Report" in page
+    assert "AWS Cost Analysis Report" not in page

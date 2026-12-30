@@ -55,8 +55,9 @@ class GenerateIaCCommand(ClickCommand):
 
         console = Console()
 
-        # Resolve apply/dry-run (--apply overrides --dry-run)
-        should_apply = apply and not dry_run
+        # --apply writes the files. --dry-run is the default, so only --no-dry-run
+        # or --apply turn it off.
+        should_apply = apply or not dry_run
 
         # Determine working directory
         directory = output_dir or "."
@@ -93,7 +94,7 @@ class GenerateIaCCommand(ClickCommand):
             )
         except Exception as e:
             self.ui.print_error(f"Failed to initialize AI provider: {e}")
-            return
+            raise click.exceptions.Exit(1)
 
         # Build context (show what was loaded)
         with self.ui.status_spinner("🔍 Loading project context..."):
@@ -185,7 +186,8 @@ class GenerateIaCCommand(ClickCommand):
                 )
             except Exception:
                 pass
-            return
+            # A pipeline must be able to see that nothing was generated.
+            raise click.exceptions.Exit(1)
 
         # Show validation status
         if result.validation:
@@ -297,7 +299,7 @@ class GenerateIaCCommand(ClickCommand):
                 "Next: run 'thothctl scan iac -t checkov' to verify, then 'terragrunt plan'"
             )
         else:
-            self.ui.print_info("Run with [bold]--apply[/bold] to write files to disk:")
+            self.ui.print_info("Dry run: nothing was written. Add [bold]--apply[/bold] to write the files:")
             apply_cmd = f'thothctl generate iac -i "{intent[:60]}..." --apply'
             if output_dir:
                 apply_cmd += f" -o {output_dir}"

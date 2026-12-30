@@ -46,6 +46,15 @@ class IntentToIaCService:
         self.code_generator = CodeGenerator(provider=provider, model=model)
         self.validator = GenerationValidator(plan_config=plan_config)
 
+    @staticmethod
+    def _no_files_error(generation) -> str:
+        """Explain an empty generation, naming the real cause when the provider failed."""
+        explanation = getattr(generation, "explanation", "") or ""
+        if explanation.startswith("Generation failed:"):
+            return explanation
+        raw = generation.raw_response[:500] if generation.raw_response else "empty"
+        return f"AI returned no files. Raw: {raw}"
+
     def generate(
         self,
         intent: str,
@@ -114,7 +123,7 @@ class IntentToIaCService:
         if not generation.files:
             return IntentResult(
                 success=False,
-                error=f"AI returned no files. Raw: {generation.raw_response[:500] if generation.raw_response else 'empty'}",
+                error=self._no_files_error(generation),
                 context_tokens=context_payload.total_tokens_estimate,
                 raw_response=generation.raw_response,
             )

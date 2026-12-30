@@ -1,7 +1,7 @@
 """MCP status command."""
 
+import json
 import os
-import subprocess
 
 import click
 import psutil
@@ -9,6 +9,7 @@ import requests
 
 from ....core.cli_ui import CliUI
 from ....core.commands import ClickCommand
+from .register import opencode_config_path
 
 
 class MCPStatusCommand(ClickCommand):
@@ -18,7 +19,7 @@ class MCPStatusCommand(ClickCommand):
         super().__init__()
         self.ui = CliUI()
 
-    def _execute(self, port):
+    def _execute(self, port, name="thothctl", client=None):
         """Execute the status command."""
         self.ui.print_info(f"Checking MCP server status on port {port}...")
 
@@ -70,23 +71,83 @@ class MCPStatusCommand(ClickCommand):
                     f"MCP server returned status code {response.status_code}"
                 )
         except requests.exceptions.ConnectionError:
-            self.ui.print_error("MCP server is not running or not accessible")
+            self.ui.print_warning(
+                f"No HTTP MCP server on port {port}. This is fine for stdio clients "
+                "(Kiro, OpenCode), which start the server themselves."
+            )
         except Exception as e:
             self.ui.print_error(f"Error checking MCP server status: {str(e)}")
 
-        # Check if the server is registered with Amazon Q
-        try:
-            with self.ui.status_spinner("Checking Amazon Q MCP registration..."):
-                result = subprocess.run(
-                    "q mcp list", shell=True, check=True, capture_output=True, text=True
-                )
+        return self._check_registrations(name, client)
 
-            self.ui.print_info("\nAmazon Q MCP Registration:")
-            self.ui.console.print(result.stdout)
-        except subprocess.CalledProcessError as e:
-            self.ui.print_error("\nFailed to check MCP registration with Amazon Q")
-            self.ui.print_error(f"Error: {e.stderr}")
-            raise
+    # ── client registrations ────────────────────────────────────────────────
+
+    def _check_registrations(self, name, client):
+        """Report which AI clients have the server registered.
+
+        Without ``--client`` this is informational and never fails. With
+        ``--client X`` the command exits 1 when X has no registration.
+        """
+        clients = [client] if client else ["kiro", "opencode"]
+
+        self.ui.print_info("\nClient registrations:")
+        registered = {}
+        for item in clients:
+            found, note = find_registration(item, name)
+            registered[item] = bool(found)
+            label = CLIENT_LABELS[item]
+            if found:
+                for scope, path in found:
+                    self.ui.print_success(f"{label}: '{name}' registered ({scope}: {path})")
+            else:
+                self.ui.print_warning(f"{label}: '{name}' is not registered. {note}")
+
+        if client and not registered[client]:
+            raise click.exceptions.Exit(1)
+
+
+CLIENT_LABELS = {"kiro": "Kiro CLI", "opencode": "OpenCode"}
+
+
+def _read_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def find_registration(client, name, cwd=None):
+    """Return ``([(scope, config_path), ...], note)`` for ``name`` in ``client``'s config."""
+    cwd = cwd or os.getcwd()
+    found = []
+
+    if client == "kiro":
+        locations = [
+            ("workspace", os.path.join(cwd, ".kiro", "settings", "mcp.json")),
+            ("global", os.path.expanduser("~/.kiro/settings/mcp.json")),
+        ]
+        for scope, path in locations:
+            data = _read_json(path) if os.path.isfile(path) else None
+            if isinstance(data, dict) and name in (data.get("mcpServers") or {}):
+                found.append((scope, path))
+        return found, "Register it with `thothctl mcp register --client kiro`."
+
+    if client == "opencode":
+        note = "Register it with `thothctl mcp register --client opencode`."
+        for scope in ("workspace", "global"):
+            path = opencode_config_path(scope, cwd if scope == "workspace" else None)
+            if not os.path.isfile(path):
+                continue
+            if path.endswith(".jsonc"):
+                note = f"{path} is JSONC and cannot be verified automatically."
+                continue
+            data = _read_json(path)
+            if isinstance(data, dict) and name in (data.get("mcp") or {}):
+                found.append((scope, path))
+        return found, note
+
+    return [], f"Unknown client: {client}"
 
 
 # Create the Click command
@@ -96,6 +157,20 @@ cli = MCPStatusCommand.as_click_command(name="status")(
         "--port",
         type=int,
         default=8080,
-        help="Port the MCP server is running on",
-    )
+        help="Port the MCP server is running on (HTTP mode)",
+    ),
+    click.option(
+        "-n",
+        "--name",
+        default="thothctl",
+        show_default=True,
+        help="Name the server was registered under",
+    ),
+    click.option(
+        "--client",
+        type=click.Choice(["kiro", "opencode"]),
+        default=None,
+        help="Verify the registration for one client and exit 1 if it is missing. "
+        "Without it, both Kiro and OpenCode are reported and the command never fails.",
+    ),
 )
