@@ -72,6 +72,7 @@ nav:
       - Convert: framework/commands/project/project_convert.md
       - Upgrade: framework/commands/project/project_upgrade.md
       - Cleanup: framework/commands/project/project_cleanup.md
+      - Metrics: framework/commands/project/project_metrics.md
       - Use Cases: framework/commands/project/use_cases.md
     - List:
       - Overview: framework/commands/list/list_overview.md

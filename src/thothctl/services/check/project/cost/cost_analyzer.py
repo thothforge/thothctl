@@ -23,6 +23,10 @@ from .pricing.providers.free_resources_pricing import FreeResourcesPricingProvid
 from .pricing.providers.kms_pricing import KMSPricingProvider
 from .pricing.providers.lambda_pricing import LambdaPricingProvider
 from .pricing.providers.msk_pricing import MSKPricingProvider
+from .pricing.providers.multicloud_pricing import (
+    AzurePricingProvider,
+    GCPPricingProvider,
+)
 from .pricing.providers.rds_pricing import RDSPricingProvider
 from .pricing.providers.s3_pricing import S3PricingProvider
 from .pricing.providers.secrets_manager_pricing import SecretsManagerPricingProvider
@@ -133,6 +137,11 @@ class CostAnalyzer:
         ecr_provider = ECRPricingProvider(self.pricing_client)
         for resource in ecr_provider.get_supported_resources():
             providers[resource] = ecr_provider
+
+        # Azure and GCP (static catalog, low confidence)
+        for multicloud in (AzurePricingProvider(), GCPPricingProvider()):
+            for resource in multicloud.get_supported_resources():
+                providers[resource] = multicloud
 
         # Free resources (IAM, VPC components, etc.)
         free_provider = FreeResourcesPricingProvider(self.pricing_client)
@@ -311,7 +320,8 @@ class CostAnalyzer:
         config = resource_change["change"].get("after", {})
         # Try various ways to get region
         region = (
-            config.get("availability_zone", "")[:9]
+            (config.get("availability_zone") or "")[:9]
+            or config.get("location")
             or config.get("region")
             or self.region
         )

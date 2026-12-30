@@ -21,6 +21,8 @@ ThothCTL provides confidence levels for cost estimates:
   - Accurate within 5-10% of actual AWS pricing
   - Works without internet connectivity
 
+**Azure and GCP (Terraform only):** plans that contain `azurerm_*` or `google_*` resources get estimates from a static catalog of approximate US list prices, always reported with `low` confidence. Covered types: Azure VMs, managed disks, storage accounts, AKS, PostgreSQL/MySQL flexible servers and SQL databases; GCP Compute Engine, persistent disks, GKE clusters and node pools, Cloud SQL and Cloud Storage. Storage accounts and buckets assume 100 GB because a plan does not size them. Regional differences, committed-use discounts, egress and unlisted SKUs are not modeled; unlisted SKUs appear as "No pricing data" warnings. Kubernetes cost from requests and limits is not implemented yet (it needs the R1.4 inventory).
+
 **Note on Real-Time Pricing**: AWS's bulk pricing files are very large (100MB+ per service/region), making real-time parsing impractical for a CLI tool. ThothCTL uses carefully maintained offline estimates that are regularly updated to match AWS pricing.
 
 ## Usage

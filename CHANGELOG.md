@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-29
+
 ### Added
 
+- `thothctl project metrics`: DORA metrics (deployment frequency, lead time, change failure
+  rate, time to restore) from git release tags. Failure rate and time to restore are proxies
+  based on revert, hotfix and rollback commit subjects.
+- Cost analysis estimates for Azure (`azurerm_*`) and GCP (`google_*`) Terraform plans from a
+  static price catalog, always reported with low confidence.
+- Release workflow builds a CycloneDX SBOM, attests SLSA build provenance and the SBOM, and
+  attaches the SBOM to the GitHub release. PyPI and TestPyPI publishing uses Trusted Publishing
+  instead of API tokens; register a Trusted Publisher on both before tagging.
 - **GitOps rules** `GITOPS-001` to `GITOPS-006` and `K8S-015` (plaintext secrets) in the policy repository.
 - `helm-gitops` and `kustomize-gitops` project types: `init project`, `init template`, `init env` tool packs, and org structure rules (`rules/helm-gitops.toml`, `rules/kustomize-gitops.toml`). The scaffold repositories are not published yet.
 - Kubernetes scans render a Helm chart once per environment (`apps/<app>/chart` with `envs/<env>/values.yaml`).
@@ -16,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cost analysis no longer fails on plan resources whose `availability_zone` is null.
+- `tox.ini` runs `tests/` (it pointed at `test/`). The unused `mcp/server.py` is removed.
 - `--kube-version 1.31` is normalized to `1.31.0`. kubeconform rejects the short form.
 - Kyverno no longer stops when two scanned files contain the same object. Files are applied in batches.
 

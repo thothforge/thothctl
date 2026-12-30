@@ -23,11 +23,26 @@ jobs:
       run: python3 -m pip install build --user
     - name: Build a binary wheel and a source tarball
       run: python3 -m build
+    - name: Generate CycloneDX SBOM from the built wheel
+      run: |
+        set -euo pipefail
+        python3 -m pip install --user --quiet cyclonedx-bom
+        python3 -m venv .sbom-venv
+        .sbom-venv/bin/pip install --quiet dist/*.whl
+        mkdir -p dist-sbom
+        python3 -m cyclonedx_py environment .sbom-venv \
+          --pyproject pyproject.toml --of JSON \
+          -o dist-sbom/thothctl-${GITHUB_REF_NAME}.cdx.json
     - name: Store the distribution packages
       uses: actions/upload-artifact@v4
       with:
         name: python-package-distributions
         path: dist/
+    - name: Store the SBOM
+      uses: actions/upload-artifact@v4
+      with:
+        name: sbom
+        path: dist-sbom/
 
   publish-to-testpypi:
     name: Publish Python 🐍 distribution 📦 to TestPyPI
@@ -54,7 +69,6 @@ jobs:
         verify-metadata: true
         verbose: true
         print-hash: true
-        password: ${{ secrets.TEST_PYPI_API_TOKEN }}
 
   publish-to-pypi:
     name: Publish Python 🐍 distribution 📦 to PyPI
@@ -79,7 +93,6 @@ jobs:
         verify-metadata: true
         verbose: true
         print-hash: true
-        password: ${{ secrets.PYPI_API_TOKEN }}
 
   github-release:
     name: Sign the Python 🐍 distribution 📦 with Sigstore and upload to GitHub Release
@@ -88,6 +101,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      attestations: write
 
     steps:
     - name: Download all the dists
@@ -95,6 +109,22 @@ jobs:
       with:
         name: python-package-distributions
         path: dist/
+    - name: Download the SBOM
+      uses: actions/download-artifact@v4
+      with:
+        name: sbom
+        path: sbom/
+    - name: Attest SLSA build provenance for the dists
+      uses: actions/attest-build-provenance@v2
+      with:
+        subject-path: |
+          dist/*.tar.gz
+          dist/*.whl
+    - name: Attest the SBOM against the wheel
+      uses: actions/attest-sbom@v2
+      with:
+        subject-path: dist/*.whl
+        sbom-path: sbom/thothctl-${{ github.ref_name }}.cdx.json
     - name: Sign the dists with Sigstore
       uses: sigstore/gh-action-sigstore-python@v3.0.0
       with:
@@ -114,5 +144,5 @@ jobs:
         GITHUB_TOKEN: ${{ github.token }}
       run: >-
         gh release upload
-        '${{ github.ref_name }}' dist/**
+        '${{ github.ref_name }}' dist/** sbom/*
         --repo '${{ github.repository }}'

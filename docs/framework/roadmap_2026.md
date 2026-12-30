@@ -278,11 +278,11 @@ Small items from the review. They run in parallel with the phases.
 |----|------|:------:|
 | R0.1 | Pipeline: apply the reviewed artifact instead of re-planning, behind an Environment approval | Open (folds into R2.5) |
 | R0.2 | Pipeline gate defaults: `hard` for production environments | Open. Inputs exist, defaults are `soft` |
-| R0.3 | Remove the dead `mcp/server.py` (the live server is `services/mcp/simple_http_server.py`) | Open |
+| R0.3 | Remove the dead `mcp/server.py` (the live server is `services/mcp/simple_http_server.py`) | Done |
 | R0.4 | Add tests for the Backstage login flow before merging it | Open |
-| R0.5 | `tox.ini` runs `test/`, the directory is `tests/` | Open |
+| R0.5 | `tox.ini` runs `test/`, the directory is `tests/` | Done |
 | R0.6 | Rotate the VCS token whose encrypted file was committed to `org-iac-policies`, and decide whether to purge git history | Open, needs the owner | Git history purged and pushed (2026-12-26). **Token revocation still open** — see TODO_2027.md. |
-| R0.7 | OPA gate in the pipeline reads `tfplan.json` with policies written for `input.resource`. Add plan-JSON policies, or point the gate at source | Open. Not yet confirmed end to end |
+| R0.7 | OPA gate in the pipeline reads `tfplan.json` with policies written for `input.resource`. Add plan-JSON policies, or point the gate at source | Done. Plan-JSON policies in `shared/policy/plan/` |
 | R0.8 | Tagging policy now fires. Review which resource types should be exempt per organization | Open |
 | R0.9 | Run `regal lint` on the rewritten policies (not run during the rewrite) | Open |
 | R0.10 | README: state AWS-only scope for cost, drift and blast radius | Open |

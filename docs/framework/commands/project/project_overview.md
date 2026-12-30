@@ -20,6 +20,7 @@ ThothCTL supports the following project subcommands:
 - `convert` - Convert project to template, template to project, or between IaC frameworks
 - `upgrade` - Upgrade project with latest changes from remote template repository
 - `cleanup` - Clean up residual files and directories from your project
+- `metrics` - DORA delivery metrics from git release tags
 
 ## Basic Usage
 
