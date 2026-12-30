@@ -46,6 +46,8 @@ class GenerateIaCCommand(ClickCommand):
         plan_iam_role: Optional[str] = None,
         plan_profile: Optional[str] = None,
         plan_filter: Optional[str] = None,
+        max_monthly_cost: Optional[float] = None,
+        cdk_nag: Optional[str] = None,
         **kwargs,
     ) -> None:
         """Execute IaC generation from intent."""
@@ -72,6 +74,10 @@ class GenerateIaCCommand(ClickCommand):
             plan_filter=plan_filter,
         )
 
+        cost_config, nag_mode = self._build_governance_config(
+            directory, max_monthly_cost, cdk_nag
+        )
+
         # Show intent
         console.print(
             Panel(
@@ -90,7 +96,11 @@ class GenerateIaCCommand(ClickCommand):
             from ....services.generate.intent.intent_service import IntentToIaCService
 
             service = IntentToIaCService(
-                provider=provider, model=model, plan_config=plan_config
+                provider=provider,
+                model=model,
+                plan_config=plan_config,
+                cost_config=cost_config,
+                cdk_nag_mode=nag_mode,
             )
         except Exception as e:
             self.ui.print_error(f"Failed to initialize AI provider: {e}")
@@ -210,6 +220,8 @@ class GenerateIaCCommand(ClickCommand):
                         f"  ... and {result.validation.total_violations - 5} more"
                     )
 
+        self._show_cost(result)
+
         # Show generated files
         console.print(f"\n📁 Generated {len(result.files)} file(s):")
 
@@ -304,6 +316,49 @@ class GenerateIaCCommand(ClickCommand):
             if output_dir:
                 apply_cmd += f" -o {output_dir}"
             console.print(f"  [dim]{apply_cmd}[/dim]")
+
+    def _show_cost(self, result) -> None:
+        """Print the cost estimate (or why there is none) and any budget overrun."""
+        cost = getattr(result.validation, "cost", None) if result.validation else None
+        if cost is None:
+            return
+        if not cost.estimated:
+            if cost.note:
+                self.ui.print_info(f"💰 {cost.note}")
+            return
+        line = (
+            f"💰 Estimated cost: ${cost.monthly:,.2f}/month "
+            f"(${cost.annual:,.2f}/year, {cost.confidence} confidence, {cost.source})"
+        )
+        if cost.budget is not None:
+            line += f" | budget ${cost.budget:,.2f}/month"
+        (self.ui.print_warning if cost.over_budget else self.ui.print_info)(line)
+        for item in cost.top_resources[:3]:
+            self.ui.print_info(f"   {item['address']}: ${item['monthly']:,.2f}/month")
+        if cost.note:
+            self.ui.print_warning(f"   {cost.note}")
+
+    @staticmethod
+    def _build_governance_config(directory: str, max_monthly_cost, cdk_nag):
+        """Cost and cdk-nag settings: CLI flag > environment > .thothcf.toml."""
+        import os
+
+        generation: dict = {}
+        try:
+            import toml
+
+            toml_path = os.path.join(directory, ".thothcf.toml")
+            if os.path.exists(toml_path):
+                with open(toml_path, "r") as f:
+                    generation = toml.load(f).get("generation", {})
+        except Exception:
+            pass
+
+        cost_config = dict(generation.get("cost", {}))
+        if max_monthly_cost:
+            cost_config["max_monthly_cost"] = max_monthly_cost
+        nag_mode = cdk_nag or generation.get("cdk", {}).get("nag")
+        return cost_config, nag_mode
 
     @staticmethod
     def _estimate_tokens(payload) -> int:
@@ -440,6 +495,25 @@ cli = GenerateIaCCommand.as_click_command(
         is_flag=True,
         default=False,
         help="Write generated files to disk",
+    ),
+    click.option(
+        "--max-monthly-cost",
+        type=click.FloatRange(min=0, min_open=True),
+        default=None,
+        help=(
+            "Budget in USD per month. Generated code whose estimate exceeds it fails "
+            "validation and goes through self-correction. Also [generation.cost] "
+            "max_monthly_cost in .thothcf.toml or THOTH_MAX_MONTHLY_COST"
+        ),
+    ),
+    click.option(
+        "--cdk-nag",
+        type=click.Choice(["required", "warn", "off"], case_sensitive=False),
+        default=None,
+        help=(
+            "CDK only: require cdk-nag in the generated app (default: required). "
+            "'warn' reports it without blocking, 'off' does not require it"
+        ),
     ),
     click.option(
         "--self-correct/--no-self-correct",

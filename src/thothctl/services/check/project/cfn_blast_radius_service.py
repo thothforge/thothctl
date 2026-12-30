@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
-import yaml
+from ....utils.cfn_yaml import load_cfn_text
 
 logger = logging.getLogger(__name__)
 
@@ -602,62 +602,11 @@ class CfnBlastRadiusService:
             if template_path.endswith(".json"):
                 return json.loads(content)
             else:
-                # Custom loader that handles CFN intrinsic functions
-                loader = yaml.SafeLoader
-                # Add constructors for all CFN intrinsic functions
-                cfn_tags = [
-                    "!Ref",
-                    "!GetAtt",
-                    "!Sub",
-                    "!Join",
-                    "!Select",
-                    "!Split",
-                    "!If",
-                    "!Equals",
-                    "!Not",
-                    "!And",
-                    "!Or",
-                    "!Condition",
-                    "!Base64",
-                    "!Cidr",
-                    "!FindInMap",
-                    "!GetAZs",
-                    "!ImportValue",
-                    "!Transform",
-                ]
-                for tag in cfn_tags:
-                    loader.add_constructor(
-                        tag,
-                        lambda loader, node: self._cfn_tag_constructor(
-                            loader, node, tag
-                        ),
-                    )
-                # Multi-constructor for any remaining !Tag
-                loader.add_multi_constructor(
-                    "!",
-                    lambda loader, suffix, node: self._cfn_tag_constructor(
-                        loader, node, f"!{suffix}"
-                    ),
-                )
-                return yaml.load(content, Loader=loader)
+                # Short-form tags (!Ref, !GetAtt, !Sub, ...) become long-form dicts.
+                return load_cfn_text(content)
         except Exception as e:
             self.logger.error(f"Failed to parse template {template_path}: {e}")
             return None
-
-    @staticmethod
-    def _cfn_tag_constructor(loader, node, tag):
-        """Convert CFN YAML tags into dict representation for graph analysis."""
-        tag_name = tag.lstrip("!")
-        if isinstance(node, yaml.ScalarNode):
-            value = loader.construct_scalar(node)
-            return {tag_name: value}
-        elif isinstance(node, yaml.SequenceNode):
-            value = loader.construct_sequence(node)
-            return {tag_name: value}
-        elif isinstance(node, yaml.MappingNode):
-            value = loader.construct_mapping(node)
-            return {tag_name: value}
-        return {tag_name: None}
 
     def _propagate_changes(
         self, changed_ids: Set[str], dep_graph: Dict[str, List[str]]

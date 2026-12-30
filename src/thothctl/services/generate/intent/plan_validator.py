@@ -64,6 +64,9 @@ class PlanValidator:
             )
             self.mode = PlanMode.DISABLED
 
+        # `show -json` of the most recent successful per-stack plan (for cost analysis)
+        self.last_plan_json: Optional[str] = None
+
         # Initialize components
         self.state_resolver = StateResolver()
         self.plan_runner = PlanRunner(
@@ -108,6 +111,7 @@ class PlanValidator:
         Returns:
             List of Violation objects. Empty if plan is skipped.
         """
+        self.last_plan_json = None
         if not self.is_enabled:
             return []
 
@@ -169,6 +173,7 @@ class PlanValidator:
                     f"({len(result.violations)} violations)"
                 )
 
+            self.last_plan_json = result.plan_json_path
             return result.violations
 
         except Exception as e:

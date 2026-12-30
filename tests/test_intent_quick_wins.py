@@ -72,7 +72,9 @@ class TestFrameworkValidation(unittest.TestCase):
                 content='import * as cdk from "aws-cdk-lib";\n',
             )
         ]
-        result = self.validator.validate(
+        # cdk-nag is required by default; this test is about the missing cdk.json.
+        validator = GenerationValidator(cdk_nag_mode="off")
+        result = validator.validate(
             files, project_type="cdkv2", skip_checkov=True, skip_opa=True
         )
         # Should pass (skipped gracefully)

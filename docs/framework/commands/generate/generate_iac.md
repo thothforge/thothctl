@@ -27,7 +27,8 @@ Your intent (natural language)
        ↓
 2. Generate — AI produces IaC code following your org conventions
        ↓
-3. Validate — Checkov + OPA scan the generated code
+3. Validate — framework check (terraform validate, cdk synth with cdk-nag, cfn-lint),
+   Checkov, OPA, your .thothcf.toml rules, and a cost estimate against an optional budget
        ↓
 4. Self-Correct — if violations found, AI fixes them (up to 3 attempts)
        ↓
@@ -54,10 +55,32 @@ The AI produces compliant code because your organizational rules are injected di
 | `--composition` | | single | `single` (one stack), `full` (multi-stack project), `incremental` (add stacks to existing) |
 | `--mode` | | project | `blueprint` (template with `#{...}#` placeholders) or `project` (resolved, ready to deploy) |
 | `--space` | | — | Space name to load deployment parameters (for project mode) |
+| `--max-monthly-cost` | | — | Budget in USD per month. An estimate above it fails validation and goes to self-correction |
+| `--cdk-nag` | | required | CDK only: `required` (the app must apply cdk-nag), `warn` (report only) or `off` |
 | `--plan-validation` | | disabled | `disabled`, `per-stack`, `full-project`, `terraform` |
 | `--plan-profile` | | — | AWS profile for plan validation credentials |
 | `--plan-iam-role` | | — | IAM role ARN for temporal credentials during plan |
 | `--plan-filter` | | — | Terragrunt filter for targeted stack validation |
+
+## Security and cost gates
+
+Generated code is checked before it is shown or written, and the same findings feed the self-correction loop.
+
+**cdk-nag (CDK projects).** The generated app must import `cdk-nag` and apply a rule pack, for example `Aspects.of(app).add(new AwsSolutionsChecks({ verbose: true }))`. The app can be generated, or already exist in the project. Without it, `CDK_NAG_MISSING` is a HIGH violation. When `cdk synth` runs, each cdk-nag error is a HIGH violation and each warning a MEDIUM one, with the construct path and rule ID (for example `AwsSolutions-S1`). The model is told to fix the construct and to suppress with `NagSuppressions` only with a specific reason. `--cdk-nag warn` or `THOTH_CDK_NAG=warn` reports without blocking; `[generation.cdk] nag = "warn"` in `.thothcf.toml` does the same per project. Requires the `cdk` CLI and a `cdk.json` in the generated files or the project.
+
+**Cost.** Every validation prices what the code would create and prints the estimate with its confidence:
+
+| Project type | Priced from |
+|--------------|-------------|
+| `terraform` | The plan, when `--plan-validation` is on (needs credentials and `terraform init`) |
+| `cloudformation`, `sam` | The templates |
+| `cdkv2` | The templates `cdk synth` writes to `cdk.out/` |
+| `terragrunt` | Not priced yet. The report says so |
+
+Set a budget with `--max-monthly-cost 500`, `[generation.cost] max_monthly_cost = 500` or `THOTH_MAX_MONTHLY_COST`. An estimate above it is a HIGH `COST_BUDGET` violation, so the model is asked for a cheaper design. Without a budget the estimate is only reported. Set `[generation.cost] enabled = false` to turn it off.
+
+!!! note "How reliable is the estimate?"
+    Prices come from the built-in offline estimates and static Azure/GCP catalogs, with no network access. A size that is not in the catalog is priced as the smallest known size, and resources without pricing data are listed but not counted. Treat the number as a size check: it can be low, so a budget works as a floor, not a guarantee.
 
 ## Examples
 

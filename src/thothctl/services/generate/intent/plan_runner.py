@@ -427,7 +427,10 @@ class PlanRunner:
                 execution_time_seconds=time.time() - start,
             )
 
-        # Step 2: Plan
+        # Step 2: Plan. The plan file lives outside the workspace so that scanners
+        # run later on the workspace never see it.
+        plan_out_dir = tempfile.mkdtemp(prefix="thothctl_plan_")
+        plan_file = os.path.join(plan_out_dir, "plan.bin")
         try:
             plan_result = subprocess.run(
                 [
@@ -437,6 +440,7 @@ class PlanRunner:
                     "-json",
                     "-lock=false",
                     "-detailed-exitcode",
+                    f"-out={plan_file}",
                 ],
                 cwd=work_dir,
                 capture_output=True,
@@ -461,19 +465,50 @@ class PlanRunner:
                     skipped=False,
                 )
 
+            plan_json = self._export_plan_json(tf_cmd, work_dir, plan_file, env)
+            if not plan_json:
+                shutil.rmtree(plan_out_dir, ignore_errors=True)
+
             return PlanResult(
                 violations=[],
                 plan_succeeded=True,
                 execution_time_seconds=elapsed,
                 skipped=False,
+                plan_json_path=plan_json,
             )
 
         except subprocess.TimeoutExpired:
+            shutil.rmtree(plan_out_dir, ignore_errors=True)
             return PlanResult(
                 skipped=True,
                 skip_reason=f"terraform plan timed out after {plan_timeout}s",
                 execution_time_seconds=time.time() - start,
             )
+
+    @staticmethod
+    def _export_plan_json(
+        tf_cmd: str, work_dir: str, plan_file: str, env: Optional[Dict[str, str]]
+    ) -> Optional[str]:
+        """Write ``show -json`` of a saved plan next to it. Returns the path or None."""
+        if not os.path.isfile(plan_file):
+            return None
+        json_path = os.path.join(os.path.dirname(plan_file), "plan.json")
+        try:
+            shown = subprocess.run(
+                [tf_cmd, "show", "-json", "-no-color", plan_file],
+                cwd=work_dir,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                env=env,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return None
+        if shown.returncode != 0 or not shown.stdout.strip():
+            return None
+        with open(json_path, "w", encoding="utf-8") as handle:
+            handle.write(shown.stdout)
+        return json_path
 
     # ==================================================================
     # Environment & Credentials

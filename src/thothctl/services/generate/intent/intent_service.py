@@ -30,6 +30,8 @@ class IntentToIaCService:
         provider: str = "ollama",
         model: str = None,
         plan_config: Optional[dict] = None,
+        cost_config: Optional[dict] = None,
+        cdk_nag_mode: Optional[str] = None,
     ):
         """Initialize the service with an AI provider.
 
@@ -38,13 +40,20 @@ class IntentToIaCService:
             model: Optional model override
             plan_config: Optional plan validation config from .thothcf.toml [generation.plan].
                          Enables terraform plan validation when plan_validation != "disabled".
+            cost_config: Optional cost settings from [generation.cost]: ``max_monthly_cost``
+                         (budget, fails validation when exceeded) and ``enabled``.
+            cdk_nag_mode: ``required`` (default), ``warn`` or ``off`` for CDK projects.
         """
         self.provider = provider
         self.model = model
         self.plan_config = plan_config
         self.context_builder = ContextBuilder()
         self.code_generator = CodeGenerator(provider=provider, model=model)
-        self.validator = GenerationValidator(plan_config=plan_config)
+        self.validator = GenerationValidator(
+            plan_config=plan_config,
+            cost_config=cost_config,
+            cdk_nag_mode=cdk_nag_mode,
+        )
 
     @staticmethod
     def _no_files_error(generation) -> str:
@@ -920,6 +929,7 @@ class IntentToIaCService:
                 org_policy_dir=org_policy_dir,
                 skip_framework_validate=True,  # Can't run terraform validate on partial project
                 skip_plan=True,  # Plan already validated per-stack during generation
+                skip_cost=True,  # No whole-project plan to price here
             )
 
         # Step 7.5: Resolve #{...}# placeholders when mode=project

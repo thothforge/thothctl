@@ -6,6 +6,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .models.cloudformation_mapper import CloudFormationResourceMapper
+from .models.cfn_properties import (
+    load_template,
+    parameter_defaults,
+    to_terraform_attributes,
+)
 from .models.cost_models import CostAnalysis, ResourceCost
 from .pricing.aws_pricing_client import AWSPricingClient
 from .pricing.providers.apigateway_pricing import APIGatewayPricingProvider
@@ -53,9 +58,9 @@ def providers_label(providers: List[str]) -> str:
 class CostAnalyzer:
     """Main cost analysis service"""
 
-    def __init__(self, region: str = "us-east-1"):
+    def __init__(self, region: str = "us-east-1", offline: bool = False):
         self.region = region
-        self.pricing_client = AWSPricingClient(region)
+        self.pricing_client = AWSPricingClient(region, offline=offline)
         self.cf_mapper = CloudFormationResourceMapper()
         self._providers = self._initialize_providers()
 
@@ -271,13 +276,8 @@ class CostAnalyzer:
 
     def analyze_cloudformation_template(self, template_file: str) -> CostAnalysis:
         """Analyze costs from CloudFormation template"""
-        with open(template_file, "r") as f:
-            if template_file.endswith(".yaml") or template_file.endswith(".yml"):
-                import yaml
-
-                template_data = yaml.safe_load(f)
-            else:
-                template_data = json.load(f)
+        template_data = load_template(template_file)
+        defaults = parameter_defaults(template_data)
 
         resource_costs = []
         warnings = []
@@ -302,7 +302,11 @@ class CostAnalyzer:
                 "type": terraform_equivalent,
                 "change": {
                     "actions": ["create"],
-                    "after": resource_config.get("Properties", {}),
+                    "after": to_terraform_attributes(
+                        terraform_equivalent,
+                        resource_config.get("Properties", {}),
+                        defaults,
+                    ),
                 },
             }
 

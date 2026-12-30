@@ -4,8 +4,9 @@ Supports multi-framework validation:
 - Terraform/OpenTofu: terraform validate (schema + references)
 - CloudFormation: cfn-lint (if available) or aws cloudformation validate-template
 - SAM: sam validate
-- CDK: cdk synth (if cdk.json present)
-- All frameworks: Checkov + OPA for security/policy
+- CDK: cdk synth (if cdk.json present) with cdk-nag findings
+- All frameworks: Checkov + OPA for security/policy, and a cost estimate that can
+  be gated by a budget
 
 Writes generated files to a temp directory, runs validators, parses results
 into Violation objects for the self-correction loop.
@@ -20,6 +21,8 @@ import tempfile
 from pathlib import Path
 from typing import List, Optional
 
+from . import cdk_nag
+from .cost_gate import GenerationCostGate
 from .models import GeneratedFile, PlanMode, ValidationResult, Violation
 
 logger = logging.getLogger(__name__)
@@ -28,16 +31,37 @@ logger = logging.getLogger(__name__)
 class GenerationValidator:
     """Validates AI-generated IaC code using framework-native + security tools."""
 
-    def __init__(self, plan_config: Optional[dict] = None):
+    def __init__(
+        self,
+        plan_config: Optional[dict] = None,
+        cost_config: Optional[dict] = None,
+        cdk_nag_mode: Optional[str] = None,
+    ):
         """Initialize the validator.
 
         Args:
             plan_config: Configuration from .thothcf.toml [generation.plan].
                          If provided and plan_validation != "disabled",
                          enables terraform plan validation in the pipeline.
+            cost_config: Configuration from .thothcf.toml [generation.cost]:
+                         ``enabled`` (default true), ``max_monthly_cost`` (a budget
+                         that fails validation when exceeded) and ``region``.
+                         THOTH_MAX_MONTHLY_COST sets the budget when none is given.
+            cdk_nag_mode: ``required`` (default), ``warn`` or ``off``; see THOTH_CDK_NAG.
         """
         self._temp_dir: Optional[str] = None
         self._plan_validator = None
+        self._project_dir: Optional[str] = None
+        self._cdk_nag_mode = cdk_nag.resolve_mode(cdk_nag_mode)
+
+        cost_config = dict(cost_config or {})
+        self._cost_gate: Optional[GenerationCostGate] = None
+        if cost_config.get("enabled", True):
+            self._cost_gate = GenerationCostGate(
+                max_monthly_cost=cost_config.get("max_monthly_cost")
+                or os.environ.get("THOTH_MAX_MONTHLY_COST"),
+                region=cost_config.get("region", "us-east-1"),
+            )
 
         if plan_config and plan_config.get("plan_validation", "disabled") != "disabled":
             try:
@@ -68,6 +92,7 @@ class GenerationValidator:
         skip_framework_validate: bool = False,
         skip_plan: bool = False,
         stack_path: str = "",
+        skip_cost: bool = False,
     ) -> ValidationResult:
         """Validate generated files using framework-native tools + scanners.
 
@@ -81,6 +106,7 @@ class GenerationValidator:
             skip_framework_validate: Skip framework-native validation
             skip_plan: Skip terraform plan validation
             stack_path: Stack path for per-stack plan validation (terragrunt)
+            skip_cost: Skip the cost estimate and budget check
 
         Returns:
             ValidationResult with pass/fail status and violations list
@@ -90,6 +116,7 @@ class GenerationValidator:
 
         # Create temp workspace
         temp_dir = self._create_temp_workspace(files)
+        self._project_dir = project_dir
 
         try:
             violations: List[Violation] = []
@@ -136,6 +163,17 @@ class GenerationValidator:
                 rules_violations = self._run_compiled_rules(temp_dir, project_dir)
                 violations.extend(rules_violations)
 
+            # Step 6: Cost estimate (and budget) for what the generated code would create
+            cost = None
+            plan_json = getattr(self._plan_validator, "last_plan_json", None)
+            if self._cost_gate is not None and not skip_cost:
+                cost, cost_violations = self._cost_gate.evaluate(
+                    temp_dir, project_type, plan_json
+                )
+                violations.extend(cost_violations)
+            elif plan_json:
+                shutil.rmtree(Path(plan_json).parent, ignore_errors=True)
+
             passed = not any(v.severity in ("CRITICAL", "HIGH") for v in violations)
 
             # Count per tool
@@ -149,6 +187,7 @@ class GenerationValidator:
                 checkov_failed=checkov_failed,
                 opa_passed=0,
                 opa_failed=opa_failed,
+                cost=cost,
             )
 
         finally:
@@ -317,19 +356,26 @@ class GenerationValidator:
         return violations
 
     def _validate_cdk(self, directory: str) -> List[Violation]:
-        """Run cdk synth --no-staging for CDK validation."""
-        violations = []
+        """cdk-nag presence, then ``cdk synth --no-staging`` with cdk-nag findings."""
+        violations: List[Violation] = []
+        mode = self._cdk_nag_mode
+
+        # The generated code, or the project it extends, must apply cdk-nag.
+        if mode != "off" and not cdk_nag.nag_applied(directory, self._project_dir):
+            missing = cdk_nag.missing_violation(mode)
+            if missing:
+                violations.append(missing)
 
         cdk_cmd = self._find_tool(["cdk"])
         if not cdk_cmd:
-            logger.info("No cdk binary found — skipping CDK validation")
-            return []
+            logger.info("No cdk binary found — skipping CDK synth")
+            return violations
 
         # Check if cdk.json exists (required for cdk synth)
         cdk_json = Path(directory) / "cdk.json"
         if not cdk_json.exists():
             # Can't run cdk synth without cdk.json — skip
-            return []
+            return violations
 
         # Install deps if package.json exists
         pkg_json = Path(directory) / "package.json"
@@ -354,10 +400,19 @@ class GenerationValidator:
             },
         )
 
-        if result.returncode != 0:
-            error_text = result.stderr or result.stdout
-            # Parse CDK errors (TypeScript compile errors, construct errors)
-            violations.extend(self._parse_cdk_errors(error_text, directory))
+        # cdk-nag prints its findings to stderr, as errors or warnings, on success
+        # and on failure alike.
+        output = "\n".join(part for part in (result.stderr, result.stdout) if part)
+        findings, remainder = cdk_nag.parse_findings(output)
+        # "off" only drops the requirement to apply cdk-nag. When the app does apply
+        # it, its errors fail the synth, so they are still reported.
+        violations.extend(cdk_nag.downgrade(findings, mode))
+
+        if result.returncode != 0 and not (
+            findings and cdk_nag.is_boilerplate(remainder)
+        ):
+            # Synth failed for another reason (TypeScript errors, construct errors).
+            violations.extend(self._parse_cdk_errors(remainder or output, directory))
 
         return violations
 

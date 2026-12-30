@@ -224,3 +224,41 @@ class TestResultToDict:
         assert "changed_resources" in d
         assert "dependency_graph" in d
         assert "recommendations" in d
+
+
+class TestShortFormTags:
+    """Short-form YAML tags must produce real dependencies and not touch global YAML state."""
+
+    TEMPLATE = (
+        "Resources:\n"
+        "  Bucket:\n    Type: AWS::S3::Bucket\n"
+        "  Policy:\n    Type: AWS::S3::BucketPolicy\n    Properties:\n      Bucket: !Ref Bucket\n"
+        "  Fn:\n    Type: AWS::Lambda::Function\n    Properties:\n"
+        "      Role: !GetAtt Policy.Arn\n      Name: !Sub '${Bucket}-fn'\n"
+    )
+
+    def test_dependencies_are_found(self, tmp_path):
+        from thothctl.services.check.project.cfn_blast_radius_service import (
+            CfnBlastRadiusService,
+        )
+
+        path = tmp_path / "t.yaml"
+        path.write_text(self.TEMPLATE)
+        service = CfnBlastRadiusService()
+        template = service._parse_template(str(path))
+        graph = service._build_dependency_graph(template.get("Resources", {}))
+        assert graph["Policy"] == ["Bucket"]
+        assert sorted(graph["Fn"]) == ["Bucket", "Policy"]
+
+    def test_loading_does_not_change_the_global_yaml_loader(self, tmp_path):
+        import yaml
+
+        from thothctl.services.check.project.cfn_blast_radius_service import (
+            CfnBlastRadiusService,
+        )
+
+        path = tmp_path / "t.yaml"
+        path.write_text(self.TEMPLATE)
+        CfnBlastRadiusService()._parse_template(str(path))
+        with pytest.raises(yaml.constructor.ConstructorError):
+            yaml.safe_load("a: !Ref B")

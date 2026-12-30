@@ -58,6 +58,30 @@ class Violation:
 
 
 @dataclass
+class CostEstimate:
+    """Estimated running cost of the generated infrastructure."""
+
+    monthly: float = 0.0
+    annual: float = 0.0
+    confidence: str = "unknown"  # "low", "medium", "high" or "unknown"
+    source: str = ""  # "terraform plan", "cloudformation template", "cdk synth"
+    resources_priced: int = 0
+    resources_unpriced: int = 0
+    budget: Optional[float] = None  # max monthly cost, when one is configured
+    providers: List[str] = field(default_factory=list)
+    top_resources: List[Dict[str, Any]] = field(default_factory=list)
+    note: str = ""  # why there is no estimate, or a caveat
+
+    @property
+    def estimated(self) -> bool:
+        return self.resources_priced > 0
+
+    @property
+    def over_budget(self) -> bool:
+        return self.budget is not None and self.estimated and self.monthly > self.budget
+
+
+@dataclass
 class ValidationResult:
     """Result of validating generated code against Checkov + OPA."""
 
@@ -67,6 +91,7 @@ class ValidationResult:
     checkov_failed: int = 0
     opa_passed: int = 0
     opa_failed: int = 0
+    cost: Optional[CostEstimate] = None
 
     @property
     def total_violations(self) -> int:
@@ -100,6 +125,8 @@ class ValidationResult:
         plan_violations = [v for v in self.violations if v.tool == "plan"]
         security_violations = [v for v in self.violations if v.tool == "checkov"]
         policy_violations = [v for v in self.violations if v.tool == "opa"]
+        nag_violations = [v for v in self.violations if v.tool == "cdk-nag"]
+        cost_violations = [v for v in self.violations if v.tool == "cost"]
 
         if framework_violations:
             lines.append("## SCHEMA/SYNTAX ERRORS (fix these first!):")
@@ -145,6 +172,25 @@ class ValidationResult:
                     f"organizational policy."
                 )
 
+        if nag_violations:
+            lines.append("\n## CDK-NAG FINDINGS (security best practices for CDK):")
+            for v in nag_violations:
+                lines.append(
+                    f"  - [{v.severity}] {v.check_id}: {v.message}"
+                    f"{' (resource: ' + v.resource + ')' if v.resource else ''}"
+                    f"\n    Fix: {self._get_nag_fix_hint(v.check_id)}"
+                )
+
+        if cost_violations:
+            lines.append("\n## COST BUDGET:")
+            for v in cost_violations:
+                lines.append(
+                    f"  - [{v.severity}] {v.check_id}: {v.message}"
+                    f"\n    Fix: Use smaller instance sizes, fewer replicas or "
+                    f"serverless/on-demand options, and drop optional resources "
+                    f"the intent does not require. Keep security controls."
+                )
+
         lines.append(
             "\n## INSTRUCTIONS:"
             "\n1. Fix ALL schema/syntax errors first (code won't deploy otherwise)"
@@ -154,6 +200,20 @@ class ValidationResult:
         )
 
         return "\n".join(lines)
+
+    @staticmethod
+    def _get_nag_fix_hint(rule_id: str) -> str:
+        """Fix guidance for cdk-nag findings (suppression is a last resort)."""
+        if rule_id.startswith("CDK_NAG_MISSING"):
+            return (
+                "Add the cdk-nag dependency and apply a rule pack to the app: "
+                "Aspects.of(app).add(new AwsSolutionsChecks({ verbose: true }))"
+            )
+        return (
+            "Fix the construct configuration so the rule passes. Suppress with "
+            "NagSuppressions only when the finding does not apply, giving a "
+            "specific reason; never suppress a whole stack."
+        )
 
     @staticmethod
     def _get_fix_hint(check_id: str) -> str:
@@ -374,6 +434,7 @@ class PlanResult:
     execution_time_seconds: float = 0.0
     skipped: bool = False
     skip_reason: str = ""
+    plan_json_path: Optional[str] = None  # `show -json` of the plan, for cost analysis
 
     @property
     def has_errors(self) -> bool:

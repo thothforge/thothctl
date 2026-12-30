@@ -21,8 +21,11 @@ class AWSPricingClient:
     BASE_URL = "https://pricing.us-east-1.amazonaws.com"
     CACHE_DIR = Path.home() / ".thothctl" / "pricing_cache"
 
-    def __init__(self, region: str = "us-east-1"):
+    def __init__(self, region: str = "us-east-1", offline: bool = False):
         self.region = region
+        # Offline: never touch the network. Prices then come from the providers'
+        # built-in estimates, which is what an unavailable API produces anyway.
+        self.offline = offline
         self._index_cache = None
         self._api_available = None
         self.CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -42,6 +45,8 @@ class AWSPricingClient:
 
     def _get_service_index(self) -> Optional[Dict]:
         """Get the main AWS pricing index"""
+        if self.offline:
+            return None
         if self._index_cache is None:
             url = f"{self.BASE_URL}/offers/v1.0/aws/index.json"
             self._index_cache = self._fetch_json(url, timeout=5)

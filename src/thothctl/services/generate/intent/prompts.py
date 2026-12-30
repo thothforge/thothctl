@@ -117,6 +117,10 @@ CDK-SPECIFIC RULES:
 - Include proper stack props with environment configuration
 - Use cdk.Tags.of(construct).add() for tagging
 - Export values using CfnOutput
+- Apply cdk-nag in the app entry point and list it as a dependency:
+  Aspects.of(app).add(new AwsSolutionsChecks({{ verbose: true }}))
+- Fix cdk-nag findings in the construct configuration. Use NagSuppressions only
+  when a rule does not apply, with a specific reason; never suppress a whole stack
 """
 
 

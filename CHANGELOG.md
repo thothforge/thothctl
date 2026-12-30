@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **cdk-nag in the `generate iac` loop for CDK projects.** The generated app must apply a cdk-nag rule pack
+  (`CDK_NAG_MISSING`, HIGH, otherwise). cdk-nag findings from `cdk synth` become violations with their
+  rule ID and construct path, and reach the self-correction loop; both the current CDK CLI output format and
+  the older `[Error at ...]` format are parsed. `--cdk-nag required|warn|off`, `THOTH_CDK_NAG` and
+  `[generation.cdk] nag` control it.
+- **Cost estimate and budget in `generate iac`.** Generated code is priced from the Terraform plan (with
+  `--plan-validation`), CloudFormation templates, or `cdk synth` output, offline. `--max-monthly-cost`,
+  `[generation.cost] max_monthly_cost` or `THOTH_MAX_MONTHLY_COST` turn an overrun into a HIGH violation that
+  self-correction can fix. Without a budget the estimate is reported only.
+
+### Fixed
+
+- **CloudFormation cost analysis ignored the template.** Properties were passed to the pricing providers with
+  CloudFormation names, so `InstanceType: m5.large` was priced as the default `t3.micro`. Properties are now
+  mapped to the names the providers read, and `Ref` to a parameter default is resolved.
+- **CloudFormation cost analysis crashed on `!Ref`, `!Sub` and other short-form tags.**
+- **Blast radius missed dependencies in short-form YAML.** `cfn_blast_radius_service` registered its tag
+  constructors in a loop with a late-binding lambda, so every `!Ref`, `!GetAtt` and `!Sub` was read as
+  `Transform`. It also changed the process-wide `yaml.SafeLoader`. Both services now use a shared loader
+  (`utils/cfn_yaml.py`) that touches no global state.
+
 ## [0.38.0] - 2026-12-29
 
 ### Added
